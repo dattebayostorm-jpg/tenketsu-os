@@ -51,13 +51,18 @@ jobs:
           sudo chmod 666 /dev/kvm || true
           ISO=$(ls out/*.iso | head -1)
           KVM=$([ -w /dev/kvm ] && echo "-enable-kvm -cpu host" || echo "")
-          qemu-system-x86_64 $KVM -m 4096 -smp 2 -cdrom "$ISO" -boot d -vga virtio -display none \
+          qemu-system-x86_64 $KVM -m 4096 -serial file:shots/serial.log -smp 2 -cdrom "$ISO" -boot d -vga virtio -display none \
             -qmp unix:/tmp/qmp.sock,server,nowait -nic user,model=virtio-net-pci &
           shot() { printf '{"execute":"qmp_capabilities"}\n{"execute":"screendump","arguments":{"filename":"/tmp/%s.ppm"}}\n' "$1" | socat - UNIX-CONNECT:/tmp/qmp.sock >/dev/null; sleep 1; convert /tmp/$1.ppm shots/$1.png 2>/dev/null || true; }
           key() { printf '{"execute":"qmp_capabilities"}\n{"execute":"send-key","arguments":{"keys":[{"type":"qcode","data":"%s"}]}}\n' "$1" | socat - UNIX-CONNECT:/tmp/qmp.sock >/dev/null; }
           mkdir -p shots; sleep 12; shot 1-bootmenu; key ret
           for t in 40 80 120 160; do sleep 40; shot "2-desktop-${t}s"; done
-          key meta_l; sleep 4; shot 3-launcher
+          typ() { for ch in $(echo "$1" | sed 's/./& /g'); do key "$ch"; sleep 0.15; done; }
+          typ tenketsu; key tab; sleep 0.5; typ live; key ret
+          sleep 45; shot 3-after-login; sleep 30; shot 4-desktop
+          key meta_l; sleep 5; shot 5-launcher
+          key esc; sleep 1; key meta_l; sleep 2; typ term; sleep 3; shot 6-launcher-search
+          key ret; sleep 8; shot 7-terminal
           ls -lh shots
       - uses: actions/upload-artifact@v4
         with: {name: "screens-${{ matrix.edition }}", path: shots}

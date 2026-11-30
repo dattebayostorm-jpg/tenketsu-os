@@ -16,7 +16,7 @@ lb config \
   --debian-installer none --binary-images iso-hybrid --bootloaders "grub-efi syslinux" \
   --iso-application "Tenketsu OS" --iso-publisher "Tenketsu Systems" --iso-volume "TENKETSU_OS" \
   --image-name "tenketsu-os-${VERSION}-${EDITION}" --memtest none --apt-recommends false \
-  --bootappend-live "boot=live components quiet splash username=tenketsu hostname=tenketsu locales=en_IN.UTF-8 keyboard-layouts=us timezone=Asia/Kolkata" \
+  --bootappend-live "boot=live components username=tenketsu console=tty0 console=ttyS0,115200 hostname=tenketsu locales=en_IN.UTF-8 keyboard-layouts=us timezone=Asia/Kolkata" \
   --cache-packages true
 
 mkdir -p config/package-lists config/hooks/normal config/includes.chroot
