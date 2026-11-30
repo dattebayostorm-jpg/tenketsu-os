@@ -36,6 +36,18 @@ public class MainActivity extends Activity {
     GridView grid, results;
     AppAdapter gridAdapter, resultAdapter;
     final Handler h = new Handler(Looper.getMainLooper());
+    GestureDetector gd;
+    float downY;
+
+    boolean inside(View v, MotionEvent e) {
+        int[] l = new int[2]; v.getLocationOnScreen(l);
+        return e.getRawX() >= l[0] && e.getRawX() <= l[0] + v.getWidth() && e.getRawY() >= l[1] && e.getRawY() <= l[1] + v.getHeight();
+    }
+
+    @Override public boolean dispatchTouchEvent(MotionEvent ev) {
+        if (gd != null && drawer.getVisibility() != View.VISIBLE) gd.onTouchEvent(ev);
+        return super.dispatchTouchEvent(ev);
+    }
 
     static class App {
         String label, pkg, cls; Drawable icon;
@@ -208,19 +220,21 @@ public class MainActivity extends Activity {
         });
         root.addView(drawer, new FrameLayout.LayoutParams(-1, -1));
 
-        // gestures: swipe up = drawer, swipe down = notifications, long-press = settings
-        final GestureDetector gd = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
-            @Override public boolean onDown(MotionEvent e) { return true; }
+        // gestures (handled for the whole screen in dispatchTouchEvent): swipe up = drawer, swipe down = notifications,
+        // long-press on empty space = launcher settings
+        gd = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
+            @Override public boolean onDown(MotionEvent e) { downY = e.getRawY(); return true; }
             @Override public boolean onFling(MotionEvent a, MotionEvent b, float vx, float vy) {
-                if (a == null) return false;
-                float dy = b.getY() - a.getY();
-                if (dy < -dp(80)) { openDrawer(); return true; }
-                if (dy > dp(80)) { expandNotifications(); return true; }
+                float dy = b.getRawY() - downY;
+                if (dy < -dp(70) && Math.abs(vy) > Math.abs(vx)) { openDrawer(); return true; }
+                if (dy > dp(70) && Math.abs(vy) > Math.abs(vx)) { expandNotifications(); return true; }
                 return false;
             }
-            @Override public void onLongPress(MotionEvent e) { settings(); }
+            @Override public void onLongPress(MotionEvent e) {
+                if (inside(dock, e) || inside(search, e) || results.getVisibility() == View.VISIBLE) return;
+                settings();
+            }
         });
-        home.setOnTouchListener((v, e) -> gd.onTouchEvent(e));
         setContentView(root);
     }
 
@@ -315,7 +329,10 @@ public class MainActivity extends Activity {
             dock.addView(iv, new LinearLayout.LayoutParams(0, dp(54), 1));
             n++;
         }
-        dock.setVisibility(n == 0 ? View.GONE : View.VISIBLE);
+        TextView all = text(22, 0xffe6e6ea, true);
+        all.setText("⋮⋮"); all.setGravity(Gravity.CENTER); all.setContentDescription("All apps");
+        all.setOnClickListener(v -> openDrawer());
+        dock.addView(all, new LinearLayout.LayoutParams(0, dp(54), 1));
     }
 
     void launch(App a) {
