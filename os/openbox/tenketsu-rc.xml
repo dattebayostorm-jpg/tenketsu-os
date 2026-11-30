@@ -67,6 +67,12 @@
   </mouse>
   <applications>
     <!-- the Tenketsu Shell is the desktop itself: always at the back, no border, full screen, everywhere -->
+    <application title="Tenketsu Shell">
+      <decor>no</decor><layer>below</layer><skip_pager>yes</skip_pager><skip_taskbar>yes</skip_taskbar>
+      <desktop>all</desktop><focus>yes</focus>
+      <position force="yes"><x>0</x><y>0</y></position>
+      <size><width>100%</width><height>100%</height></size>
+    </application>
     <application class="tenketsu-shell">
       <decor>no</decor><layer>below</layer><skip_pager>yes</skip_pager><skip_taskbar>yes</skip_taskbar>
       <desktop>all</desktop><focus>yes</focus>

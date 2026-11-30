@@ -120,7 +120,7 @@ EOM
 if [ -d /etc/calamares/branding/debian ]; then
   sed -i 's/Debian GNU\/Linux/Tenketsu OS/g; s/productName:.*/productName:         "Tenketsu OS"/; s/shortProductName:.*/shortProductName:    "Tenketsu"/' /etc/calamares/branding/debian/branding.desc || true
 fi
-sed -i 's/Install Debian/Install Tenketsu OS/' /usr/share/applications/install-debian.desktop 2>/dev/null || true
+sed -i 's/Install Debian/Install Tenketsu OS/; s/^Icon=.*/Icon=tenketsu-one/' /usr/share/applications/install-debian.desktop 2>/dev/null || true
 # plymouth: simple dark spinner
 plymouth-set-default-theme spinner 2>/dev/null || true
 # live user gets the installer on the desktop dock
