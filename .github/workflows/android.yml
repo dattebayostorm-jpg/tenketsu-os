@@ -45,9 +45,9 @@ jobs:
             adb install -r out/TenketsuLauncher-1.0.apk
             adb shell cmd package set-home-activity com.tenketsu.launcher/.MainActivity || true
             adb shell input keyevent KEYCODE_HOME; sleep 6; adb exec-out screencap -p > shots/1-home.png
-            adb shell input swipe 540 1500 540 400 150; sleep 3; adb exec-out screencap -p > shots/2-drawer.png
-            adb shell input keyevent KEYCODE_BACK; sleep 1; adb shell input tap 400 1000; adb shell input text cam; sleep 2; adb exec-out screencap -p > shots/3-search.png
-            adb shell input keyevent KEYCODE_HOME; sleep 1; adb shell input swipe 540 1450 540 1450 1500; sleep 2; adb exec-out screencap -p > shots/4-settings.png
+            adb shell input swipe 160 460 160 140 150; sleep 3; adb exec-out screencap -p > shots/2-drawer.png
+            adb shell input keyevent KEYCODE_BACK; sleep 1; adb shell input tap 120 300; adb shell input text cam; sleep 2; adb exec-out screencap -p > shots/3-search.png
+            adb shell input keyevent KEYCODE_HOME; sleep 1; adb shell input swipe 160 420 160 420 1500; sleep 2; adb exec-out screencap -p > shots/4-settings.png
             adb shell wm size > shots/debug.txt; adb logcat -d -s TKL >> shots/debug.txt || true
             adb logcat -d | grep -E "FATAL|AndroidRuntime" | head -40 > shots/crash.txt || true
             if grep -q "com.tenketsu.launcher" shots/crash.txt; then cat shots/crash.txt; exit 1; fi
