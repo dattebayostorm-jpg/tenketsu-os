@@ -45,7 +45,6 @@ public class MainActivity extends Activity {
     }
 
     @Override public boolean dispatchTouchEvent(MotionEvent ev) {
-        if (ev.getActionMasked() != MotionEvent.ACTION_MOVE) android.util.Log.d("TKL", "touch " + ev.getActionMasked() + " y=" + ev.getRawY());
         if (gd != null && drawer.getVisibility() != View.VISIBLE) gd.onTouchEvent(ev);
         return super.dispatchTouchEvent(ev);
     }
@@ -199,7 +198,7 @@ public class MainActivity extends Activity {
         // app drawer
         drawer = new LinearLayout(this);
         drawer.setOrientation(LinearLayout.VERTICAL);
-        drawer.setBackgroundColor(0xE607070a);
+        drawer.setBackgroundColor(0xF707070a);
         drawer.setPadding(dp(16), dp(50), dp(16), dp(16));
         drawer.setVisibility(View.GONE);
         drawerSearch = new EditText(this);
@@ -227,7 +226,6 @@ public class MainActivity extends Activity {
             @Override public boolean onDown(MotionEvent e) { downY = e.getRawY(); return true; }
             @Override public boolean onFling(MotionEvent a, MotionEvent b, float vx, float vy) {
                 float dy = b.getRawY() - downY;
-                android.util.Log.d("TKL", "fling dy=" + dy + " vy=" + vy);
                 if (dy < -dp(70) && Math.abs(vy) > Math.abs(vx)) { openDrawer(); return true; }
                 if (dy > dp(70) && Math.abs(vy) > Math.abs(vx)) { expandNotifications(); return true; }
                 return false;
