@@ -4,6 +4,7 @@
 #   standard: Tenketsu OS (Tenketsu Shell desktop + Tenketsu Search + apps + installer)
 #   one:      same, plus Tenketsu One installs itself on the first login
 set -euo pipefail
+trap 'echo "build.sh failed at line $LINENO: $BASH_COMMAND"' ERR
 EDITION="${1:-standard}"
 VERSION="${TK_VERSION:-1.0}"
 SRC="$(cd "$(dirname "$0")" && pwd)"
@@ -136,13 +137,13 @@ mkdir -p config/bootloaders
 for b in grub-pc grub-efi isolinux syslinux; do
   [ -d /usr/share/live/build/bootloaders/$b ] && cp -r /usr/share/live/build/bootloaders/$b config/bootloaders/ || true
 done
-grep -rl "Debian" config/bootloaders 2>/dev/null | xargs -r sed -i 's/Debian GNU\/Linux/Tenketsu OS/g; s/Live system/Tenketsu OS/g'
+{ grep -rl "Debian" config/bootloaders 2>/dev/null || true; } | xargs -r sed -i 's/Debian GNU\/Linux/Tenketsu OS/g; s/Live system/Tenketsu OS/g' || true
 # isolinux: auto-boot after 5 seconds
 for f in config/bootloaders/isolinux/isolinux.cfg config/bootloaders/syslinux/syslinux.cfg; do
-  [ -f "$f" ] && { sed -i 's/^timeout .*/timeout 50/' "$f"; grep -q '^timeout' "$f" || echo "timeout 50" >> "$f"; }
+  if [ -f "$f" ]; then sed -i 's/^timeout .*/timeout 50/' "$f"; grep -q '^timeout' "$f" || echo "timeout 50" >> "$f"; fi
 done
 for f in config/bootloaders/grub-pc/config.cfg config/bootloaders/grub-efi/config.cfg; do
-  [ -f "$f" ] && echo "set timeout=5" >> "$f"
+  if [ -f "$f" ]; then echo "set timeout=5" >> "$f"; fi
 done
 
 lb build 2>&1 | tee build.log | grep -E "^P:|^E:|error" || true
