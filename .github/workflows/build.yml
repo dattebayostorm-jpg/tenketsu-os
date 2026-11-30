@@ -64,12 +64,10 @@ jobs:
           key esc; sleep 1; key meta_l; sleep 2; typ term; sleep 3; shot 6-launcher-search
           key ret; sleep 8; shot 7-terminal
           key meta_l; sleep 3; typ linux; sleep 2; key ret; sleep 20; shot 8-search-results
-          printf '{"execute":"qmp_capabilities"}
-{"execute":"send-key","arguments":{"keys":[{"type":"qcode","data":"meta_l"},{"type":"qcode","data":"i"}]}}
-' | socat - UNIX-CONNECT:/tmp/qmp.sock >/dev/null; sleep 12; shot 9-settings
-          printf '{"execute":"qmp_capabilities"}
-{"execute":"send-key","arguments":{"keys":[{"type":"qcode","data":"meta_l"},{"type":"qcode","data":"e"}]}}
-' | socat - UNIX-CONNECT:/tmp/qmp.sock >/dev/null; sleep 12; shot 10-files
+          combo() { printf '%s
+' '{"execute":"qmp_capabilities"}' "{\"execute\":\"send-key\",\"arguments\":{\"keys\":[{\"type\":\"qcode\",\"data\":\"meta_l\"},{\"type\":\"qcode\",\"data\":\"$1\"}]}}" | socat - UNIX-CONNECT:/tmp/qmp.sock >/dev/null; }
+          combo i; sleep 12; shot 9-settings
+          combo e; sleep 12; shot 10-files
           ls -lh shots
       - uses: actions/upload-artifact@v4
         with: {name: "screens-${{ matrix.edition }}", path: shots}
