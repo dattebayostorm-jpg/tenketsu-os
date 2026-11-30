@@ -68,3 +68,21 @@ jobs:
         with: {name: "screens-${{ matrix.edition }}", path: shots}
       - uses: actions/upload-artifact@v4
         with: {name: "tenketsu-os-${{ matrix.edition }}", path: out/*.iso, compression-level: 0}
+  release:
+    needs: iso
+    runs-on: ubuntu-latest
+    permissions: {contents: write}
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {path: dl}
+      - name: Publish the tested ISOs as a (private-repo) preview release
+        env: {GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}"}
+        run: |
+          mkdir rel
+          cp dl/tenketsu-os-standard/*.iso rel/tenketsu-os-1.0.iso
+          cp dl/tenketsu-os-one/*.iso rel/tenketsu-os-1.0-with-tenketsu-one.iso
+          cp dl/screens-standard/5-launcher.png rel/screenshot-launcher.png; cp dl/screens-standard/2-desktop-160s.png rel/screenshot-desktop.png
+          cd rel && for f in *.iso; do sha256sum "$f" | sed 's/  / /' > "$f.sha256"; done; ls -lh
+          gh release delete v1.0-preview -R "$R" -y --cleanup-tag || true
+          gh release create v1.0-preview -R "$R" --prerelease --target "$GITHUB_SHA" -t "Tenketsu OS 1.0 preview" \
+            -n "Built and boot-tested automatically (QEMU: boots, logs in, Tenketsu Shell desktop, launcher, apps). Write the ISO to a USB stick with Rufus or balenaEtcher, boot from it, try it live, then 'Install Tenketsu OS'." *

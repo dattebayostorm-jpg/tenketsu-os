@@ -121,6 +121,11 @@ if [ -d /etc/calamares/branding/debian ]; then
   sed -i 's/Debian GNU\/Linux/Tenketsu OS/g; s/productName:.*/productName:         "Tenketsu OS"/; s/shortProductName:.*/shortProductName:    "Tenketsu"/' /etc/calamares/branding/debian/branding.desc || true
 fi
 sed -i 's/Install Debian/Install Tenketsu OS/; s/^Icon=.*/Icon=tenketsu-one/' /usr/share/applications/install-debian.desktop 2>/dev/null || true
+# hide tools that aren't apps for normal people from the launcher
+for d in picom display-im6.q16 vim htop thunar-bulk-rename thunar-settings xfce4-terminal-settings org.xfce.mousepad-settings          nm-connection-editor pavucontrol lxpolkit debian-uxterm debian-xterm xterm uxterm org.xfce.mousepad-settings; do
+  f=/usr/share/applications/$d.desktop
+  [ -f "$f" ] && echo "NoDisplay=true" >> "$f" || true
+done
 # plymouth: simple dark spinner
 plymouth-set-default-theme spinner 2>/dev/null || true
 # live user gets the installer on the desktop dock
