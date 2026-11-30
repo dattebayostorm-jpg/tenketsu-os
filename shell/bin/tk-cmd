@@ -1,0 +1,4 @@
+#!/bin/sh
+# tk-cmd <event>: tell the Tenketsu Shell something (e.g. "launcher" from the Super key)
+T=$(cat "$HOME/.config/tenketsu/token" 2>/dev/null) || exit 1
+curl -s -m 3 -H "X-TK: $T" -H "Content-Type: application/json" -d "{\"ev\":\"$1\"}" http://127.0.0.1:18700/api/event >/dev/null

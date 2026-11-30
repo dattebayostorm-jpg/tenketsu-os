@@ -1,0 +1,10 @@
+#!/bin/sh
+# tk-app <files|settings|store|search|one>: open a built-in Tenketsu app in its own window
+T=$(cat "$HOME/.config/tenketsu/token" 2>/dev/null)
+B=$(command -v chromium || command -v chromium-browser || command -v google-chrome)
+case "$1" in
+  search) URL="http://127.0.0.1:18790/" ;;
+  one)    URL="http://127.0.0.1:18765/one/" ;;
+  *)      URL="http://127.0.0.1:18700/apps/$1.html#t=$T" ;;
+esac
+exec "$B" --user-data-dir="$HOME/.config/tenketsu/apps-profile" --class="tenketsu-$1" --app="$URL" --no-first-run --no-default-browser-check

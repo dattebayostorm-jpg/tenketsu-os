@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tenketsu Search</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230a0a0b'/%3E%3Ccircle cx='32' cy='32' r='17' fill='none' stroke='%23ededee' stroke-width='5'/%3E%3Ccircle cx='32' cy='32' r='8' fill='%233fd0e0'/%3E%3C/svg%3E">
+<style>
+:root{--bg:#0a0a0b;--s:#111113;--s2:#17171a;--line:#26262b;--ink:#ededee;--ink2:#a1a1aa;--ink3:#71717a;--acc:#3fd0e0;--link:#8ab4ff;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
+@media (prefers-color-scheme:light){:root{--bg:#fafafa;--s:#fff;--s2:#f1f1f3;--line:#e2e2e6;--ink:#111;--ink2:#555;--ink3:#888;--acc:#0a97a8;--link:#1a4fd6}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans)}
+a{color:var(--link);text-decoration:none}a:hover{text-decoration:underline}
+.home{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;gap:22px}
+.logo{display:flex;align-items:center;gap:12px;font-size:34px;font-weight:600;letter-spacing:-.5px}
+.logo svg{width:44px;height:44px}.logo em{font-style:normal;color:var(--acc)}
+form{width:100%;max-width:640px;position:relative}
+.box{display:flex;align-items:center;gap:10px;background:var(--s);border:1px solid var(--line);border-radius:26px;padding:0 18px;height:50px}
+.box:focus-within{border-color:var(--acc)}
+.box input{flex:1;border:0;background:none;color:var(--ink);font:16px var(--sans);outline:none;min-width:0}
+.box button{border:0;background:var(--acc);color:#001417;font-weight:600;border-radius:18px;padding:7px 16px;cursor:pointer}
+.sug{position:absolute;left:0;right:0;top:54px;background:var(--s);border:1px solid var(--line);border-radius:14px;overflow:hidden;z-index:5;display:none}
+.sug div{padding:9px 18px;cursor:pointer}.sug div:hover,.sug div.on{background:var(--s2)}
+.meta{color:var(--ink3);font-size:13px}
+.top{position:sticky;top:0;background:var(--bg);border-bottom:1px solid var(--line);padding:12px 16px;display:flex;gap:18px;align-items:center;z-index:4}
+.top .logo{font-size:20px}.top .logo svg{width:28px;height:28px}
+main{max-width:720px;padding:8px 16px 60px;margin-left:clamp(0px,calc(16px + 11vw),190px)}
+.r{margin:22px 0}.r .u{color:var(--ink3);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.r h3{margin:2px 0 4px;font-size:19px;font-weight:500}.r p{margin:0;color:var(--ink2)}.r p b{color:var(--ink);font-weight:600}
+.pager{display:flex;gap:8px;margin-top:30px}.pager a{padding:6px 12px;border:1px solid var(--line);border-radius:8px}
+.hidden{display:none}
+@media (max-width:640px){.top{flex-wrap:wrap}.top form{order:2}main{margin-left:0}}
+</style>
+</head>
+<body>
+<div class="home" id="home">
+  <div class="logo"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="17" fill="none" stroke="currentColor" stroke-width="5"/><circle cx="32" cy="32" r="8" fill="#3fd0e0"/></svg>Tenketsu <em>Search</em></div>
+  <form id="f1"><div class="box"><input id="q1" name="q" autocomplete="off" placeholder="Search the web" autofocus><button>Search</button></div><div class="sug" id="s1"></div></form>
+  <div class="meta" id="stats">Our own crawler, our own index, our own ranking.</div>
+</div>
+<div class="hidden" id="res">
+  <div class="top"><a class="logo" href="/" style="color:var(--ink)"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="17" fill="none" stroke="currentColor" stroke-width="5"/><circle cx="32" cy="32" r="8" fill="#3fd0e0"/></svg></a>
+    <form id="f2"><div class="box"><input id="q2" name="q" autocomplete="off"><button>Search</button></div><div class="sug" id="s2"></div></form></div>
+  <main><div class="meta" id="info"></div><div id="list"></div><div class="pager" id="pager"></div></main>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function go(q, p) { location.search = "?q=" + encodeURIComponent(q) + (p > 1 ? "&p=" + p : ""); }
+for (const n of ["1", "2"]) {
+  const inp = $("q" + n), box = $("s" + n); let t, sel = -1;
+  $("f" + n).onsubmit = (e) => { e.preventDefault(); const v = inp.value.trim(); if (v) go(v, 1); };
+  inp.oninput = () => { clearTimeout(t); t = setTimeout(async () => {
+    const v = inp.value.trim(); if (v.length < 2) { box.style.display = "none"; return; }
+    const list = await fetch("/api/suggest?q=" + encodeURIComponent(v)).then((r) => r.json()).catch(() => []);
+    box.innerHTML = list.map((s) => "<div>" + esc(s) + "</div>").join(""); sel = -1;
+    box.style.display = list.length ? "block" : "none"; }, 120); };
+  box.onclick = (e) => { if (e.target.tagName === "DIV" && e.target !== box) go(e.target.textContent, 1); };
+  inp.onkeydown = (e) => { const items = box.querySelectorAll("div"); if (!items.length) return;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); sel = (sel + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
+      items.forEach((d, i) => d.classList.toggle("on", i === sel)); inp.value = items[sel].textContent; }
+    if (e.key === "Escape") box.style.display = "none"; };
+  inp.onblur = () => setTimeout(() => (box.style.display = "none"), 150);
+}
+const P = new URLSearchParams(location.search), q = P.get("q"), p = +(P.get("p") || 1);
+if (q) {
+  $("home").classList.add("hidden"); $("res").classList.remove("hidden"); $("q2").value = q;
+  document.title = q + " - Tenketsu Search";
+  fetch("/api/search?q=" + encodeURIComponent(q) + "&p=" + p).then((r) => r.json()).then((d) => {
+    $("info").textContent = d.total ? `About ${d.total.toLocaleString()} results (${(d.ms / 1000).toFixed(2)} s)` : "";
+    $("list").innerHTML = d.results.length ? d.results.map((r) => `<div class="r"><div class="u">${esc(r.url)}</div>
+      <h3><a href="${esc(r.url)}" rel="noopener">${esc(r.title)}</a></h3><p>${r.snippet}</p></div>`).join("")
+      : `<p style="margin-top:24px">No results for <b>${esc(q)}</b> yet. Our index is still growing, try other words.</p>`;
+    const pages = Math.min(10, Math.ceil(d.total / 10));
+    let h = p > 1 ? `<a href="?q=${encodeURIComponent(q)}&p=${p - 1}">‹ Prev</a>` : "";
+    if (p < pages) h += `<a href="?q=${encodeURIComponent(q)}&p=${p + 1}">Next ›</a>`;
+    $("pager").innerHTML = h;
+  });
+} else {
+  fetch("/api/stats").then((r) => r.json()).then((s) => {
+    $("stats").textContent = `${s.indexed.toLocaleString()} pages from ${s.sites.toLocaleString()} sites, indexed by our own crawler.`;
+  }).catch(() => {});
+}
+</script>
+</body>
+</html>

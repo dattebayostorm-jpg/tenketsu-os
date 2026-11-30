@@ -1,0 +1,151 @@
+#!/bin/bash
+# Build the Tenketsu OS live/installer ISO with Debian live-build.
+# Run as root on Debian 12 (or inside a debian:bookworm container):   sudo ./build.sh [standard|one]
+#   standard: Tenketsu OS (Tenketsu Shell desktop + Tenketsu Search + apps + installer)
+#   one:      same, plus Tenketsu One installs itself on the first login
+set -euo pipefail
+EDITION="${1:-standard}"
+VERSION="${TK_VERSION:-1.0}"
+SRC="$(cd "$(dirname "$0")" && pwd)"
+WORK="${WORK:-/tmp/tk-build}"
+rm -rf "$WORK" && mkdir -p "$WORK" && cd "$WORK"
+
+lb config \
+  --distribution bookworm --archive-areas "main contrib non-free non-free-firmware" \
+  --debian-installer none --binary-images iso-hybrid --bootloaders "grub-efi syslinux" \
+  --iso-application "Tenketsu OS" --iso-publisher "Tenketsu Systems" --iso-volume "TENKETSU_OS" \
+  --image-name "tenketsu-os-${VERSION}-${EDITION}" --memtest none --apt-recommends false \
+  --bootappend-live "boot=live components quiet splash username=tenketsu hostname=tenketsu locales=en_IN.UTF-8 keyboard-layouts=us timezone=Asia/Kolkata" \
+  --cache-packages true
+
+mkdir -p config/package-lists config/hooks/normal config/includes.chroot
+cat > config/package-lists/tenketsu.list.chroot <<'EOF'
+live-boot live-config live-config-systemd
+xserver-xorg xserver-xorg-video-all xserver-xorg-input-all xinit x11-xserver-utils x11-utils
+openbox lightdm lightdm-gtk-greeter picom dunst lxpolkit
+chromium chromium-sandbox
+python3 python3-requests python3-bs4 python3-venv python3-pip
+curl wget ca-certificates wmctrl xdotool imagemagick xdg-utils xdg-user-dirs desktop-file-utils gvfs gvfs-backends
+network-manager network-manager-gnome wpasupplicant
+pipewire pipewire-pulse wireplumber pulseaudio-utils pavucontrol
+brightnessctl upower acpid
+xfce4-terminal thunar mousepad ristretto evince file-roller
+fonts-noto-core fonts-noto-color-emoji fonts-inter fonts-noto-ui-core
+papirus-icon-theme adwaita-icon-theme
+calamares calamares-settings-debian
+sudo locales tzdata bash-completion nano git unzip zip htop
+firmware-linux-free firmware-misc-nonfree firmware-iwlwifi firmware-realtek firmware-atheros firmware-brcm80211 firmware-intel-sound
+plymouth plymouth-themes
+EOF
+
+INC=config/includes.chroot
+mkdir -p $INC/opt/tenketsu $INC/usr/local/bin $INC/usr/share/xsessions $INC/etc/xdg/openbox $INC/usr/share/themes/Tenketsu \
+         $INC/etc/lightdm/lightdm.conf.d $INC/etc/skel/.config/tenketsu $INC/usr/share/applications $INC/etc
+cp -r "$SRC/shell" $INC/opt/tenketsu/shell
+cp -r "$SRC/search" $INC/opt/tenketsu/search
+[ -f "$SRC/search/index.db" ] && cp "$SRC/search/index.db" $INC/opt/tenketsu/search/index.db || true
+chmod +x $INC/opt/tenketsu/shell/bin/* $INC/opt/tenketsu/shell/shelld.py
+install -m755 "$SRC/os/session/tenketsu-session" $INC/usr/local/bin/tenketsu-session
+install -m755 "$SRC/os/session/tk-super" $INC/usr/local/bin/tk-super
+ln -sf /opt/tenketsu/shell/bin/tk-app $INC/usr/local/bin/tk-app
+ln -sf /opt/tenketsu/shell/bin/tk-cmd $INC/usr/local/bin/tk-cmd
+cp "$SRC/os/session/tenketsu.desktop" $INC/usr/share/xsessions/tenketsu.desktop
+cp "$SRC/os/openbox/tenketsu-rc.xml" $INC/etc/xdg/openbox/tenketsu-rc.xml
+cp -r "$SRC/os/theme/openbox-3" $INC/usr/share/themes/Tenketsu/
+cp "$SRC"/shell/apps/*.desktop $INC/usr/share/applications/
+mkdir -p $INC/usr/share/icons/hicolor/scalable/apps && cp "$SRC"/shell/ui/icons/*.svg $INC/usr/share/icons/hicolor/scalable/apps/
+
+cat > $INC/etc/lightdm/lightdm.conf.d/50-tenketsu.conf <<'EOF'
+[Seat:*]
+user-session=tenketsu
+autologin-session=tenketsu
+greeter-session=lightdm-gtk-greeter
+EOF
+mkdir -p $INC/etc/lightdm && cat > $INC/etc/lightdm/lightdm-gtk-greeter.conf <<'EOF'
+[greeter]
+background=#07070a
+theme-name=Adwaita-dark
+icon-theme-name=Papirus-Dark
+font-name=Inter 11
+clock-format=%a %d %b, %H:%M
+EOF
+cat > $INC/etc/os-release.tenketsu <<EOF
+PRETTY_NAME="Tenketsu OS ${VERSION}"
+NAME="Tenketsu OS"
+VERSION_ID="${VERSION}"
+VERSION="${VERSION} (bookworm base)"
+ID=tenketsu
+ID_LIKE=debian
+HOME_URL="https://dattebayostorm-jpg.github.io/"
+EOF
+echo '{"setup_done": false}' > $INC/etc/skel/.config/tenketsu/shell.json
+if [ "$EDITION" = "one" ]; then
+  mkdir -p $INC/etc/xdg/autostart && cat > $INC/etc/xdg/autostart/tenketsu-one-firstrun.desktop <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=Set up Tenketsu One
+Exec=sh -c '[ -e "$HOME/.config/tenketsu/one-setup-done" ] || { touch "$HOME/.config/tenketsu/one-setup-done"; xfce4-terminal --title "Setting up Tenketsu One" -e "bash -c \"curl -fsSL https://github.com/dattebayostorm-jpg/tenketsu-one/releases/latest/download/install.sh | bash; read -p Done.\""; }'
+EOF
+fi
+
+cat > config/hooks/normal/9000-tenketsu.hook.chroot <<'EOF'
+#!/bin/sh
+set -e
+# branding: os-release, issue, lsb
+cp /etc/os-release.tenketsu /usr/lib/os-release && rm -f /etc/os-release && ln -s ../usr/lib/os-release /etc/os-release
+echo "Tenketsu OS \n \l" > /etc/issue
+sed -i 's/^GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR="Tenketsu OS"/' /etc/default/grub 2>/dev/null || true
+# default terminal + default session
+update-alternatives --set x-terminal-emulator /usr/bin/xfce4-terminal.wrapper 2>/dev/null || true
+update-alternatives --install /usr/share/xsessions/default.desktop default.desktop /usr/share/xsessions/tenketsu.desktop 90 || true
+# folders open in Thunar, web links in Chromium
+mkdir -p /etc/xdg && cat > /etc/xdg/mimeapps.list <<'EOM'
+[Default Applications]
+inode/directory=thunar.desktop
+x-scheme-handler/http=chromium.desktop
+x-scheme-handler/https=chromium.desktop
+text/html=chromium.desktop
+EOM
+# chromium: Tenketsu Search as default search + homepage
+mkdir -p /etc/chromium/policies/managed && cat > /etc/chromium/policies/managed/tenketsu.json <<'EOM'
+{"DefaultSearchProviderEnabled": true, "DefaultSearchProviderName": "Tenketsu Search",
+ "DefaultSearchProviderSearchURL": "http://127.0.0.1:18790/?q={searchTerms}",
+ "DefaultSearchProviderSuggestURL": "", "HomepageLocation": "http://127.0.0.1:18790/", "RestoreOnStartup": 4,
+ "RestoreOnStartupURLs": ["http://127.0.0.1:18790/"], "MetricsReportingEnabled": false, "PromotionalTabsEnabled": false}
+EOM
+# calamares branding text
+if [ -d /etc/calamares/branding/debian ]; then
+  sed -i 's/Debian GNU\/Linux/Tenketsu OS/g; s/productName:.*/productName:         "Tenketsu OS"/; s/shortProductName:.*/shortProductName:    "Tenketsu"/' /etc/calamares/branding/debian/branding.desc || true
+fi
+sed -i 's/Install Debian/Install Tenketsu OS/' /usr/share/applications/install-debian.desktop 2>/dev/null || true
+# plymouth: simple dark spinner
+plymouth-set-default-theme spinner 2>/dev/null || true
+# live user gets the installer on the desktop dock
+python3 - <<'EOP'
+import json
+p = "/etc/skel/.config/tenketsu/shell.json"
+c = json.load(open(p))
+c["dock"] = ["tenketsu-one", "tk-search", "tk-files", "xfce4-terminal", "chromium", "tk-settings", "tk-store", "install-debian"]
+json.dump(c, open(p, "w"))
+EOP
+EOF
+chmod +x config/hooks/normal/9000-tenketsu.hook.chroot
+
+# boot menu title
+mkdir -p config/bootloaders
+for b in grub-pc grub-efi isolinux syslinux; do
+  [ -d /usr/share/live/build/bootloaders/$b ] && cp -r /usr/share/live/build/bootloaders/$b config/bootloaders/ || true
+done
+grep -rl "Debian" config/bootloaders 2>/dev/null | xargs -r sed -i 's/Debian GNU\/Linux/Tenketsu OS/g; s/Live system/Tenketsu OS/g'
+# isolinux: auto-boot after 5 seconds
+for f in config/bootloaders/isolinux/isolinux.cfg config/bootloaders/syslinux/syslinux.cfg; do
+  [ -f "$f" ] && { sed -i 's/^timeout .*/timeout 50/' "$f"; grep -q '^timeout' "$f" || echo "timeout 50" >> "$f"; }
+done
+for f in config/bootloaders/grub-pc/config.cfg config/bootloaders/grub-efi/config.cfg; do
+  [ -f "$f" ] && echo "set timeout=5" >> "$f"
+done
+
+lb build 2>&1 | tee build.log | grep -E "^P:|^E:|error" || true
+ISO=$(ls "$WORK"/*.iso 2>/dev/null | head -1)
+[ -n "$ISO" ] || { tail -80 build.log; echo "ISO build failed"; exit 1; }
+mkdir -p "$SRC/out" && mv "$ISO" "$SRC/out/" && ls -lh "$SRC/out/"

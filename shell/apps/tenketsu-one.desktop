@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Tenketsu One
+Comment=Your AI that uses this computer for you
+Exec=tk-app one
+Icon=tenketsu-one
+Categories=Utility;
+StartupWMClass=tenketsu-one

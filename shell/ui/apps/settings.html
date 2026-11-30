@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Settings</title><link rel="stylesheet" href="app.css"></head>
+<body>
+<aside><h1>Settings</h1><nav id="nav">
+  <button data-s="look" class="on">🎨 Appearance</button><button data-s="dock">▭ Dock</button><button data-s="net">📶 Network</button>
+  <button data-s="sound">🔊 Sound &amp; display</button><button data-s="one">✦ Tenketsu One</button><button data-s="about">ⓘ About</button>
+</nav></aside>
+<main><div class="page" id="page"></div></main>
+<script src="app.js"></script>
+<script>
+let C = {}, APPS = [];
+const THEMES = { cyan: "#3fd0e0", violet: "#a78bfa", amber: "#f5b84a", lime: "#9be15d", rose: "#ff6b9a" };
+const save = async (patch) => { C = await api("conf", patch); document.documentElement.dataset.theme = C.theme; };
+const S = {
+  look() {
+    return `<h2>Appearance</h2>
+    <div class="row"><div>Accent colour<small>Used across the desktop and apps</small></div><div class="sw">${Object.entries(THEMES).map(([k, v]) =>
+      `<button data-theme="${k}" class="${C.theme === k ? "on" : ""}" style="background:${v}" title="${k}"></button>`).join("")}</div></div>
+    <div class="row"><div>Wallpaper</div><select class="in" id="wp"><option value="aurora">Aurora (animated)</option><option value="mono">Plain dark</option></select></div>
+    <div class="row"><div>Your name<small>Shown in the greeting</small></div><input class="in" id="nm" value="${esc(C.name)}" maxlength="30"></div>
+    <div class="row"><div>24-hour clock</div><input type="checkbox" id="c24" ${C.clock24 ? "checked" : ""}></div>`;
+  },
+  dock() {
+    return `<h2>Dock</h2><p style="color:var(--ink2)">Tick the apps to pin to the dock.</p>` + APPS.map((a) =>
+      `<label class="row" style="cursor:pointer"><span>${esc(a.name)}<small>${esc(a.comment)}</small></span><input type="checkbox" data-pin="${esc(a.id)}" ${C.dock.includes(a.id) ? "checked" : ""}></label>`).join("");
+  },
+  net() { return `<h2>Network</h2><div id="nets">Scanning…</div>`; },
+  sound() { return `<h2>Sound &amp; display</h2><div class="row"><div>Volume</div><input type="range" id="vol" min="0" max="100"></div>
+    <div class="row" id="brr"><div>Brightness</div><input type="range" id="br" min="5" max="100"></div>`; },
+  one() { return `<h2>Tenketsu One</h2><p style="color:var(--ink2)">Tenketsu One is the AI built into Tenketsu OS. It can open apps, browse, research, write documents and run routines, and it asks before anything risky.</p><div id="onest">Checking…</div>
+    <div class="row"><div>Web search engine<small>Where "Search the web" goes</small></div><select class="in" id="se">
+    <option value="http://127.0.0.1:18790/">Tenketsu Search (our own)</option><option value="https://duckduckgo.com/">DuckDuckGo</option><option value="https://www.google.com/search">Google</option></select></div>`; },
+  about() { return `<h2>About</h2><div id="ab">…</div>`; },
+};
+async function show(k) {
+  document.querySelectorAll("#nav button").forEach((b) => b.classList.toggle("on", b.dataset.s === k));
+  $("page").innerHTML = S[k]();
+  if (k === "look") {
+    $("wp").value = C.wallpaper;
+    document.querySelectorAll("[data-theme]").forEach((b) => (b.onclick = async () => { await save({ theme: b.dataset.theme }); show("look"); }));
+    $("wp").onchange = (e) => save({ wallpaper: e.target.value });
+    $("nm").onchange = (e) => save({ name: e.target.value.trim() });
+    $("c24").onchange = (e) => save({ clock24: e.target.checked });
+  }
+  if (k === "dock") document.querySelectorAll("[data-pin]").forEach((c) => (c.onchange = () => {
+    const d = C.dock.filter((x) => x !== c.dataset.pin); if (c.checked) d.push(c.dataset.pin); save({ dock: d }); }));
+  if (k === "net") {
+    const nets = await api("wifi/list");
+    $("nets").innerHTML = nets.length ? nets.map((n) => `<div class="row"><div>${n.inuse ? "✓ " : ""}${esc(n.ssid)}<small>${n.secure ? "Secured" : "Open"} · ${n.signal}%</small></div>
+      ${n.inuse ? "<span>Connected</span>" : `<button class="btn ghost" data-ssid="${esc(n.ssid)}" data-sec="${n.secure ? 1 : 0}">Connect</button>`}</div>`).join("") : "No Wi-Fi networks found. Wired connections work automatically.";
+    document.querySelectorAll("[data-ssid]").forEach((b) => (b.onclick = async () => {
+      const pw = b.dataset.sec === "1" ? prompt("Password for " + b.dataset.ssid) : null;
+      b.textContent = "Connecting…"; const r = await api("wifi/connect", { ssid: b.dataset.ssid, password: pw });
+      b.textContent = r.ok ? "Connected" : "Failed"; }));
+  }
+  if (k === "sound") {
+    const s = await api("status");
+    if (s.vol.pct != null) $("vol").value = s.vol.pct;
+    $("vol").oninput = (e) => api("volume", { pct: +e.target.value });
+    if (s.bright == null) $("brr").classList.add("hidden"); else { $("br").value = s.bright; $("br").oninput = (e) => api("brightness", { pct: +e.target.value }); }
+  }
+  if (k === "one") {
+    $("se").value = C.search_url; $("se").onchange = (e) => save({ search_url: e.target.value });
+    const o = await api("one");
+    $("onest").innerHTML = o.up ? "<p>✅ Running.</p>" : `<p>${o.installed ? "Installed, not running." : "Not installed yet."}</p><button class="btn" id="oi">${o.installed ? "Start" : "Install Tenketsu One"}</button>`;
+    if (!o.up) $("oi").onclick = () => o.installed ? api("launch", { id: "tenketsu-one" }) : api("one/install");
+  }
+  if (k === "about") {
+    const s = await api("sys"), up = s.uptime;
+    $("ab").innerHTML = [["System", s.os], ["Computer", s.host], ["Processor", s.cpu_model], ["Memory", s.mem_total + " GB"], ["Kernel", s.kernel],
+      ["Up for", Math.floor(up / 3600) + " h " + Math.floor((up % 3600) / 60) + " min"], ["Desktop", "Tenketsu Shell 1.0"]]
+      .map(([a, b]) => `<div class="row"><div>${a}</div><div style="color:var(--ink2)">${esc(b)}</div></div>`).join("") +
+      `<p style="color:var(--ink3);margin-top:20px">Tenketsu OS is made by Tenketsu Systems. Built on Debian GNU/Linux.</p>`;
+  }
+}
+$("nav").onclick = (e) => { const b = e.target.closest("button"); if (b) show(b.dataset.s); };
+(async () => { C = await api("conf"); APPS = await api("apps"); show(new URLSearchParams(location.search).get("s") || "look"); })();
+</script>
+</body></html>

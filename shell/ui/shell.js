@@ -1,0 +1,212 @@
+// Tenketsu Shell: desktop front-end. Talks only to shelld on 127.0.0.1 with the per-boot token.
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const H = { "X-TK": window.TK_TOKEN, "Content-Type": "application/json" };
+const get = (p) => fetch("/api/" + p, { headers: H }).then((r) => r.json());
+const post = (p, b) => fetch("/api/" + p, { method: "POST", headers: H, body: JSON.stringify(b || {}) }).then((r) => r.json());
+let APPS = [], CONF = {}, WINS = [];
+
+function toast(t) { const el = $("toast"); el.textContent = t; el.classList.add("on"); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove("on"), 2200); }
+function icon(a, cls) {
+  if (a && a.icon) return `<img class="${cls || ""}" src="/icon?p=${encodeURIComponent(a.icon)}" alt="">`;
+  return `<span class="gl ${cls || ""}">${esc(((a && a.name) || "?")[0].toUpperCase())}</span>`;
+}
+function launch(a) { post("launch", { id: a.id }).then((r) => toast(r.ok ? "Opening " + a.name + "…" : "Couldn't open " + a.name)); closeAll(); }
+
+// ---------------- clock / calendar ----------------
+function tick() {
+  const d = new Date();
+  const t = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit", hour12: !CONF.clock24 });
+  $("clock").textContent = d.toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" }) + "  " + t;
+  $("date").textContent = d.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  const h = d.getHours(), n = CONF.name ? ", " + CONF.name : "";
+  $("hello").textContent = (h < 5 ? "Good night" : h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening") + n;
+}
+function calendar() {
+  const d = new Date(), y = d.getFullYear(), m = d.getMonth(), first = new Date(y, m, 1).getDay(), days = new Date(y, m + 1, 0).getDate();
+  let h = `<div style="font-weight:600;margin-bottom:8px">${d.toLocaleDateString([], { month: "long", year: "numeric" })}</div><div class="cal">`;
+  h += ["S", "M", "T", "W", "T", "F", "S"].map((x) => `<b>${x}</b>`).join("");
+  for (let i = 0; i < first; i++) h += "<span></span>";
+  for (let i = 1; i <= days; i++) h += `<span class="${i === d.getDate() ? "today" : ""}">${i}</span>`;
+  $("cal").innerHTML = h + "</div>";
+}
+
+// ---------------- dock ----------------
+const CLASS_HINT = { "tk-files": "tenketsu-files", "tk-settings": "tenketsu-settings", "tk-search": "tenketsu-search", "tk-store": "tenketsu-store",
+  "tenketsu-one": "tenketsu-one", "chromium": "chromium", "firefox-esr": "firefox", "xfce4-terminal": "xfce4-terminal", "org.gnome.Terminal": "gnome-terminal" };
+function pinnedApps() { return (CONF.dock || []).map((id) => APPS.find((a) => a.id === id)).filter(Boolean); }
+function renderDock() {
+  const pins = pinnedApps(), used = new Set();
+  $("pinned").innerHTML = "";
+  for (const a of pins) {
+    const hint = (CLASS_HINT[a.id] || a.id).toLowerCase();
+    const ws = WINS.filter((w) => w.cls.includes(hint) || hint.includes(w.cls));
+    ws.forEach((w) => used.add(w.id));
+    const b = document.createElement("button");
+    b.className = "dk" + (ws.length ? " run" : "") + (ws.some((w) => w.active) ? " act" : "");
+    b.innerHTML = icon(a) + `<span class="tip">${esc(a.name)}</span>`;
+    b.onclick = () => (ws.length ? post("win", { id: ws[0].id, op: "focus" }) : launch(a));
+    $("pinned").appendChild(b);
+  }
+  $("running").innerHTML = "";
+  for (const w of WINS.filter((w) => !used.has(w.id))) {
+    const a = APPS.find((x) => (x.exec || "").toLowerCase().includes(w.cls) || x.id.toLowerCase().includes(w.cls));
+    const b = document.createElement("button");
+    b.className = "dk run" + (w.active ? " act" : "");
+    b.innerHTML = icon(a || { name: w.title }) + `<span class="tip">${esc(w.title)}</span>`;
+    b.onclick = () => post("win", { id: w.id, op: "focus" });
+    $("running").appendChild(b);
+  }
+  const act = WINS.find((w) => w.active);
+  $("focusTitle").textContent = act ? act.title : "";
+}
+async function pollWins() { try { WINS = await get("windows"); renderDock(); } catch (_) {} }
+
+// ---------------- launcher ----------------
+let sel = 0, results = [];
+function openLauncher(q) {
+  $("launcher").classList.remove("hidden");
+  $("lIn").value = q || ""; $("lIn").focus(); filter();
+}
+function score(a, q) {
+  const n = a.name.toLowerCase(), c = (a.comment + " " + a.cats.join(" ")).toLowerCase();
+  if (n.startsWith(q)) return 3; if (n.includes(q)) return 2; if (c.includes(q)) return 1; return 0;
+}
+function filter() {
+  const q = $("lIn").value.trim().toLowerCase();
+  const list = q ? APPS.map((a) => [a, score(a, q)]).filter((x) => x[1]).sort((a, b) => b[1] - a[1]).map((x) => x[0]) : APPS;
+  results = list; sel = 0;
+  $("lApps").innerHTML = list.map((a, i) => `<button class="app${i === 0 && q ? " sel" : ""}" data-i="${i}" title="${esc(a.comment)}">${icon(a)}<span>${esc(a.name)}</span></button>`).join("");
+  const raw = $("lIn").value.trim();
+  $("lQuick").innerHTML = raw ? `
+    <button class="qi" data-act="web">🔎 Search the web for <b>${esc(raw)}</b><span class="k">Tenketsu Search</span></button>
+    <button class="qi" data-act="one">✦ Ask Tenketsu One: <b>${esc(raw)}</b><span class="k">AI</span></button>` +
+    (/^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(raw) ? `<button class="qi" data-act="url">🌐 Open <b>${esc(raw)}</b></button>` : "") : "";
+}
+function quick(act, raw) {
+  if (act === "web") post("launch", { cmd: "open", arg: (CONF.search_url || "http://127.0.0.1:18790/") + "?q=" + encodeURIComponent(raw) });
+  if (act === "one") post("launch", { cmd: "open", arg: "http://127.0.0.1:18765/one/?q=" + encodeURIComponent(raw) });
+  if (act === "url") post("launch", { cmd: "open", arg: /^https?:/.test(raw) ? raw : "https://" + raw });
+  closeAll();
+}
+$("lIn").oninput = filter;
+$("lIn").onkeydown = (e) => {
+  const raw = $("lIn").value.trim();
+  if (e.key === "Escape") return closeAll();
+  if (e.key === "Enter") { if (results.length && raw) launch(results[sel]); else if (raw) quick("web", raw); }
+  if (["ArrowRight", "ArrowLeft", "ArrowDown", "ArrowUp"].includes(e.key) && results.length) {
+    e.preventDefault();
+    const cols = Math.max(1, Math.floor($("lApps").clientWidth / 112));
+    sel += { ArrowRight: 1, ArrowLeft: -1, ArrowDown: cols, ArrowUp: -cols }[e.key];
+    sel = Math.max(0, Math.min(results.length - 1, sel));
+    $("lApps").querySelectorAll(".app").forEach((b, i) => b.classList.toggle("sel", i === sel));
+    $("lApps").children[sel]?.scrollIntoView({ block: "nearest" });
+  }
+};
+$("lApps").onclick = (e) => { const b = e.target.closest(".app"); if (b) launch(results[+b.dataset.i]); };
+$("lQuick").onclick = (e) => { const b = e.target.closest(".qi"); if (b) quick(b.dataset.act, $("lIn").value.trim()); };
+$("launcher").onclick = (e) => { if (e.target.id === "launcher") closeAll(); };
+$("menuBtn").onclick = $("allBtn").onclick = () => openLauncher();
+$("ask").onsubmit = (e) => { e.preventDefault(); const v = $("askIn").value.trim(); $("askIn").value = ""; openLauncher(v); };
+
+// ---------------- quick settings ----------------
+function closeAll() { ["launcher", "quick", "cal"].forEach((id) => $(id).classList.add("hidden")); }
+$("statusBtn").onclick = (e) => { e.stopPropagation(); const h = $("quick").classList.contains("hidden"); closeAll(); if (h) { $("quick").classList.remove("hidden"); status(); } };
+$("clock").onclick = (e) => { e.stopPropagation(); const h = $("cal").classList.contains("hidden"); closeAll(); if (h) { calendar(); $("cal").classList.remove("hidden"); } };
+document.addEventListener("click", (e) => { if (!e.target.closest(".pop") && !e.target.closest("#launcher")) ["quick", "cal"].forEach((id) => $(id).classList.add("hidden")); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeAll(); });
+$("sVol").oninput = (e) => post("volume", { pct: +e.target.value });
+$("sBr").oninput = (e) => post("brightness", { pct: +e.target.value });
+document.querySelectorAll("[data-p]").forEach((b) => (b.onclick = () => {
+  const p = b.dataset.p;
+  if (["reboot", "shutdown"].includes(p) && !confirm(p === "reboot" ? "Restart now?" : "Shut down now?")) return;
+  post("power", { op: p });
+}));
+$("openSettings").onclick = () => { const a = APPS.find((x) => x.id === "tk-settings"); if (a) launch(a); };
+$("tDnd").onclick = (e) => { const t = e.currentTarget; t.classList.toggle("on"); t.querySelector("small").textContent = t.classList.contains("on") ? "On" : "Off"; };
+$("tWifi").onclick = async () => {
+  const L = $("wifiList"); L.classList.toggle("hidden"); if (L.classList.contains("hidden")) return;
+  L.innerHTML = "<small style='color:var(--ink3)'>Scanning…</small>";
+  const nets = await get("wifi/list");
+  L.innerHTML = nets.length ? "" : "<small style='color:var(--ink3)'>No networks found</small>";
+  for (const n of nets) {
+    const b = document.createElement("button");
+    b.innerHTML = `<span>${n.inuse ? "✓ " : ""}${esc(n.ssid)}</span><span>${n.secure ? "🔒 " : ""}${n.signal}%</span>`;
+    b.onclick = async () => {
+      const pw = n.secure && !n.inuse ? prompt("Password for " + n.ssid) : null;
+      if (n.secure && !n.inuse && !pw) return;
+      toast("Connecting to " + n.ssid + "…");
+      const r = await post("wifi/connect", { ssid: n.ssid, password: pw });
+      toast(r.ok ? "Connected to " + n.ssid : "Couldn't connect"); status();
+    };
+    L.appendChild(b);
+  }
+};
+const svg = (d) => `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">${d}</svg>`;
+async function status() {
+  try {
+    const s = await get("status");
+    const w = s.wifi || {};
+    $("icNet").innerHTML = w.wired ? svg('<rect x="3" y="14" width="18" height="6" rx="1"/><path d="M7 14V9h10v5M12 9V4"/>') :
+      svg(w.ssid ? '<path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19" r="1"/>' : '<path d="M2 9a15 15 0 0 1 20 0" opacity=".35"/><path d="M4 4l16 16"/>');
+    $("tWifi").classList.toggle("on", !!w.ssid || !!w.wired);
+    $("tWifiS").textContent = w.wired ? "Wired" : w.ssid || (w.on ? "Not connected" : "Off");
+    const v = s.vol || {};
+    if (v.pct != null) $("sVol").value = v.pct;
+    $("icVol").innerHTML = svg(v.muted || !v.pct ? '<path d="M11 5L6 9H2v6h4l5 4zM22 9l-6 6M16 9l6 6"/>' : '<path d="M11 5L6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/>');
+    $("brRow").classList.toggle("hidden", s.bright == null); if (s.bright != null) $("sBr").value = s.bright;
+    const b = s.battery;
+    $("icBat").innerHTML = b ? `<span style="font-size:12px">${b.charging ? "⚡" : ""}${b.pct}%</span>` : "";
+  } catch (_) {}
+}
+
+// ---------------- widgets ----------------
+async function sys() {
+  try {
+    const s = await get("sys");
+    const m = (l, v, txt) => `<div class="meter"><div class="l"><span>${l}</span><span>${txt}</span></div><div class="t"><i style="width:${v}%"></i></div></div>`;
+    $("wSys").querySelector(".meters").innerHTML = m("CPU", s.cpu, s.cpu + "%") + m("Memory", s.mem, s.mem + "% of " + s.mem_total + " GB") + m("Disk", s.disk, s.disk_free + " GB free");
+  } catch (_) {}
+}
+async function one() {
+  try {
+    const o = await get("one");
+    $("oneDot").classList.toggle("on", o.up);
+    $("oneText").textContent = o.up ? "Running. Ask it anything from the search bar, or open it from the dock." :
+      o.installed ? "Installed but not running." : "Your AI that uses this computer for you. Not installed yet.";
+    const b = $("oneBtn"); b.classList.toggle("hidden", o.up);
+    b.textContent = o.installed ? "Start Tenketsu One" : "Install Tenketsu One";
+    b.onclick = () => { if (o.installed) { const a = APPS.find((x) => x.id === "tenketsu-one"); if (a) launch(a); } else post("one/install").then(() => toast("Installing in a terminal window…")); };
+  } catch (_) {}
+}
+
+// ---------------- events from the OS (Super key etc.) ----------------
+async function events() {
+  let since = 0;
+  for (;;) {
+    try {
+      const r = await get("events?since=" + since);
+      since = r.n;
+      for (const ev of r.ev) {
+        if (ev === "launcher") $("launcher").classList.contains("hidden") ? openLauncher() : closeAll();
+        if (ev === "reload") location.reload();
+        if (ev === "conf") await loadConf();
+      }
+    } catch (_) { await new Promise((r) => setTimeout(r, 2000)); }
+  }
+}
+async function loadConf() {
+  CONF = await get("conf");
+  document.documentElement.dataset.theme = CONF.theme;
+  $("wall").dataset.w = CONF.wallpaper;
+  tick(); renderDock();
+}
+
+(async function init() {
+  await loadConf();
+  APPS = await get("apps");
+  renderDock(); tick(); sys(); status(); one(); pollWins();
+  setInterval(tick, 5000); setInterval(sys, 3000); setInterval(status, 10000); setInterval(one, 8000); setInterval(pollWins, 1000);
+  setInterval(async () => { APPS = await get("apps"); }, 60000);
+  events();
+})();

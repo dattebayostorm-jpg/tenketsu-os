@@ -1,0 +1,29 @@
+#!/bin/sh
+# Tenketsu OS desktop session: services + the shell window + Openbox.
+export XDG_CURRENT_DESKTOP=Tenketsu XDG_SESSION_DESKTOP=tenketsu DESKTOP_SESSION=tenketsu
+export PATH="/opt/tenketsu/shell/bin:$PATH"
+mkdir -p "$HOME/.config/openbox" "$HOME/.config/tenketsu"
+[ -f "$HOME/.config/openbox/rc.xml" ] || cp /etc/xdg/openbox/tenketsu-rc.xml "$HOME/.config/openbox/rc.xml"
+xsetroot -solid "#07070a" 2>/dev/null
+xset s off -dpms 2>/dev/null
+python3 /opt/tenketsu/shell/shelld.py >"$HOME/.config/tenketsu/shell.log" 2>&1 &
+# our own search engine (read-only index shipped in the OS; grows if the user runs the crawler)
+python3 /opt/tenketsu/search/server.py --db /opt/tenketsu/search/index.db >"$HOME/.config/tenketsu/search.log" 2>&1 &
+picom -b --backend xrender --no-fading-openclose 2>/dev/null
+lxpolkit >/dev/null 2>&1 &
+dunst >/dev/null 2>&1 &
+nm-applet --indicator >/dev/null 2>&1 &
+# Tenketsu One (if installed) starts with the desktop
+[ -x "$HOME/.local/bin/tenketsu-one" ] && "$HOME/.local/bin/tenketsu-one" --background >/dev/null 2>&1 &
+(
+  for i in $(seq 1 50); do curl -s -o /dev/null http://127.0.0.1:18700/ && break; sleep 0.2; done
+  B=$(command -v chromium || command -v chromium-browser)
+  exec "$B" --user-data-dir="$HOME/.config/tenketsu/shell-profile" --class=tenketsu-shell --app=http://127.0.0.1:18700/ \
+     --no-first-run --no-default-browser-check --disable-features=Translate --password-store=basic --start-maximized \
+     --disable-session-crashed-bubble --noerrdialogs
+) &
+# first-run helpers (e.g. the "one" edition installs Tenketsu One on first login)
+for f in /etc/xdg/autostart/tenketsu-*.desktop; do
+  [ -f "$f" ] && sh -c "$(sed -n 's/^Exec=//p' "$f")" &
+done
+exec openbox

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Files</title><link rel="stylesheet" href="app.css"></head>
+<body>
+<aside>
+  <h1>Files</h1>
+  <nav id="places"></nav>
+</aside>
+<main>
+  <div class="tool">
+    <button id="up" title="Up">↑</button>
+    <input id="path" spellcheck="false">
+    <input id="filter" placeholder="Filter" style="max-width:180px">
+    <button id="newdir">New folder</button>
+    <button id="hid" title="Show hidden files">.*</button>
+    <button id="view" title="Grid / list">▦</button>
+  </div>
+  <div id="list" class="files grid"></div>
+  <div class="foot" id="foot"></div>
+</main>
+<div id="menu" class="ctx hidden"><button data-o="open">Open</button><button data-o="rename">Rename</button><button data-o="trash">Move to Trash</button></div>
+<script src="app.js"></script>
+<script>
+let cur = "~", hidden = false, items = [], picked = null;
+const ICON = (it) => it.dir ? "📁" : /^image/.test(it.mime) ? "🖼" : /^video/.test(it.mime) ? "🎞" : /^audio/.test(it.mime) ? "🎵" :
+  /pdf/.test(it.mime) ? "📕" : /zip|tar|compress/.test(it.mime) ? "🗜" : /text|json|xml|javascript|python/.test(it.mime) ? "📄" : "📦";
+const size = (n) => n < 1024 ? n + " B" : n < 1048576 ? (n / 1024).toFixed(1) + " KB" : n < 1073741824 ? (n / 1048576).toFixed(1) + " MB" : (n / 1073741824).toFixed(2) + " GB";
+const PLACES = [["🏠", "Home", "~"], ["🖥", "Desktop", "~/Desktop"], ["📄", "Documents", "~/Documents"], ["⬇", "Downloads", "~/Downloads"],
+  ["🖼", "Pictures", "~/Pictures"], ["🎵", "Music", "~/Music"], ["🎞", "Videos", "~/Videos"], ["🗑", "Trash", "~/.local/share/Trash/files"], ["💽", "Computer", "/"]];
+$("places").innerHTML = PLACES.map(([i, n, p]) => `<button data-p="${p}">${i} ${n}</button>`).join("");
+$("places").onclick = (e) => { const b = e.target.closest("button"); if (b) go(b.dataset.p); };
+async function go(p) {
+  const r = await api("files?path=" + encodeURIComponent(p) + (hidden ? "&hidden=1" : ""));
+  cur = r.path; items = r.items; $("path").value = cur; render();
+  if (r.error) $("foot").textContent = r.error;
+}
+function render() {
+  const f = $("filter").value.toLowerCase();
+  const list = items.filter((i) => !f || i.name.toLowerCase().includes(f));
+  $("list").innerHTML = list.length ? list.map((it, k) => `<button class="f" data-k="${items.indexOf(it)}"><span class="ic">${ICON(it)}</span><span class="n">${esc(it.name)}</span>
+    <span class="s">${it.dir ? "" : size(it.size)}</span><span class="d">${new Date(it.mtime * 1000).toLocaleDateString()}</span></button>`).join("")
+    : `<p class="empty">This folder is empty.</p>`;
+  $("foot").textContent = `${list.length} items`;
+}
+const join = (a, b) => (a.endsWith("/") ? a : a + "/") + b;
+$("list").ondblclick = (e) => { const b = e.target.closest(".f"); if (!b) return; const it = items[+b.dataset.k];
+  if (it.dir) go(join(cur, it.name)); else api("file", { op: "open", path: join(cur, it.name) }); };
+$("list").oncontextmenu = (e) => { const b = e.target.closest(".f"); if (!b) return; e.preventDefault(); picked = items[+b.dataset.k];
+  const m = $("menu"); m.style.left = e.clientX + "px"; m.style.top = e.clientY + "px"; m.classList.remove("hidden"); };
+document.onclick = () => $("menu").classList.add("hidden");
+$("menu").onclick = async (e) => {
+  const o = e.target.dataset.o, p = join(cur, picked.name); if (!o) return;
+  if (o === "open") return picked.dir ? go(p) : api("file", { op: "open", path: p });
+  if (o === "rename") { const n = prompt("New name", picked.name); if (!n) return; const r = await api("file", { op: "rename", path: p, name: n }); if (!r.ok) alert(r.error); }
+  if (o === "trash") { const r = await api("file", { op: "trash", path: p }); if (!r.ok) alert(r.error); }
+  go(cur);
+};
+$("up").onclick = () => go(cur.replace(/\/[^/]+\/?$/, "") || "/");
+$("path").onkeydown = (e) => { if (e.key === "Enter") go($("path").value); };
+$("filter").oninput = render;
+$("hid").onclick = () => { hidden = !hidden; $("hid").classList.toggle("on", hidden); go(cur); };
+$("view").onclick = () => $("list").classList.toggle("grid");
+$("newdir").onclick = async () => { const n = prompt("Folder name"); if (!n) return; const r = await api("file", { op: "mkdir", path: cur, name: n }); if (!r.ok) alert(r.error); go(cur); };
+go("~");
+</script>
+</body></html>

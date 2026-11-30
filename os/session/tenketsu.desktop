@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=Tenketsu
+Comment=Tenketsu OS desktop
+Exec=/usr/local/bin/tenketsu-session
+Type=Application
+DesktopNames=Tenketsu

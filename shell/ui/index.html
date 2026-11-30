@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tenketsu Shell</title>
+<link rel="stylesheet" href="shell.css">
+<script>window.TK_TOKEN = "__TK_TOKEN__";</script>
+</head>
+<body>
+<div id="wall"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div><div class="grain"></div></div>
+
+<header id="bar">
+  <button id="menuBtn" class="logo" aria-label="Apps"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="17" fill="none" stroke="currentColor" stroke-width="6"/><circle cx="32" cy="32" r="8" fill="var(--acc)"/></svg><span>Tenketsu</span></button>
+  <div id="focusTitle"></div>
+  <div class="mid"><button id="clock"></button></div>
+  <div class="right">
+    <span id="oneDot" class="pill" title="Tenketsu One"></span>
+    <button id="statusBtn" class="status" aria-label="Quick settings">
+      <span id="icNet"></span><span id="icVol"></span><span id="icBat"></span>
+    </button>
+  </div>
+</header>
+
+<section id="home">
+  <div class="greet"><div id="hello">Hello</div><div id="date"></div></div>
+  <form id="ask" autocomplete="off">
+    <div class="askbox">
+      <svg viewBox="0 0 24 24" class="i"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <input id="askIn" placeholder="Search apps, the web, or ask Tenketsu One">
+      <kbd>Super</kbd>
+    </div>
+  </form>
+  <div class="widgets">
+    <div class="w" id="wSys"><h4>System</h4><div class="meters"></div></div>
+    <div class="w" id="wOne"><h4>Tenketsu One</h4><p id="oneText">Checking…</p><button id="oneBtn" class="btn hidden"></button></div>
+    <div class="w" id="wTips"><h4>Shortcuts</h4><p><kbd>Super</kbd> apps &amp; search · <kbd>Super</kbd>+<kbd>T</kbd> terminal · <kbd>Super</kbd>+<kbd>E</kbd> files · <kbd>Alt</kbd>+<kbd>Tab</kbd> switch</p></div>
+  </div>
+</section>
+
+<nav id="dock"><div id="pinned"></div><div class="sep"></div><div id="running"></div><button id="allBtn" class="dk" title="All apps"><span class="grid9"></span></button></nav>
+
+<div id="launcher" class="overlay hidden">
+  <div class="lpanel">
+    <input id="lIn" placeholder="Type to search apps, the web, or ask…" autocomplete="off">
+    <div id="lQuick"></div>
+    <div id="lApps" class="appgrid"></div>
+  </div>
+</div>
+
+<div id="quick" class="pop hidden">
+  <div class="qrow"><button class="tile" id="tWifi"><b>Wi-Fi</b><small id="tWifiS"></small></button><button class="tile" id="tDnd"><b>Focus</b><small>Off</small></button></div>
+  <label class="slider"><span>🔊</span><input type="range" id="sVol" min="0" max="100"></label>
+  <label class="slider" id="brRow"><span>☀</span><input type="range" id="sBr" min="5" max="100"></label>
+  <div id="wifiList" class="hidden"></div>
+  <div class="qrow power">
+    <button data-p="lock" title="Lock">🔒</button><button data-p="suspend" title="Sleep">☾</button>
+    <button data-p="reboot" title="Restart">↻</button><button data-p="shutdown" title="Shut down">⏻</button>
+    <button id="openSettings" title="Settings">⚙</button>
+  </div>
+</div>
+
+<div id="cal" class="pop hidden"></div>
+<div id="toast"></div>
+<script src="shell.js"></script>
+</body>
+</html>

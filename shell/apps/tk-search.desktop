@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Tenketsu Search
+Comment=Search the web with our own search engine
+Exec=tk-app search
+Icon=tenketsu-search
+Categories=Network;WebBrowser;
+StartupWMClass=tenketsu-search
