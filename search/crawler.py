@@ -60,6 +60,7 @@ class Crawler:
         for host, n in self.db.execute("SELECT host, COUNT(*) FROM pages GROUP BY host"):
             self.host_count[host] = n
         with self.lock:
+            self.db.execute("UPDATE frontier SET done=0 WHERE done=2")     # resume after an unclean stop
             self.db.executemany("INSERT OR IGNORE INTO frontier VALUES(?,0,?,0)", [(s, time.time()) for s in SEEDS])
             self.db.commit()
 
@@ -186,7 +187,8 @@ class Crawler:
                     engine.index_anchors(self.db)
                     engine.pagerank(self.db)
                 last_index = time.time()
-            print(time.strftime("%H:%M:%S"), engine.stats(self.db), flush=True)
+            if int(time.time()) % 60 < 5:
+                print(time.strftime("%H:%M:%S"), engine.stats(self.db), flush=True)
             if n >= self.max_pages or (end and time.time() > end):
                 break
         self.stop = True

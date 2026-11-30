@@ -182,8 +182,8 @@ def snippet(descr, body, qt, width=240):
     return ("… " if best and best_i else "") + s + " …"
 
 
-def stats(db):
+def stats(db, terms=False):
     g = lambda sql: db.execute(sql).fetchone()[0]
     return {"pages": g("SELECT COUNT(*) FROM pages"), "indexed": g("SELECT COUNT(*) FROM pages WHERE indexed=1"),
             "sites": g("SELECT COUNT(DISTINCT host) FROM pages"), "queued": g("SELECT COUNT(*) FROM frontier WHERE done=0"),
-            "terms": g("SELECT COUNT(DISTINCT term) FROM postings") if g("SELECT COUNT(*) FROM pages") < 200000 else None}
+            "terms": g("SELECT COUNT(DISTINCT term) FROM postings") if terms else None}
