@@ -21,7 +21,7 @@ lb config \
 
 mkdir -p config/package-lists config/hooks/normal config/includes.chroot
 cat > config/package-lists/tenketsu.list.chroot <<'EOF'
-live-boot live-config live-config-systemd
+live-boot live-config live-config-systemd user-setup sudo dbus-x11 policykit-1 libpam-systemd systemd-timesyncd
 xserver-xorg xserver-xorg-video-all xserver-xorg-input-all xinit x11-xserver-utils x11-utils
 openbox lightdm lightdm-gtk-greeter picom dunst lxpolkit
 chromium chromium-sandbox
