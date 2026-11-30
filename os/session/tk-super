@@ -1,5 +1,5 @@
 #!/bin/sh
 # Super key: show the desktop and toggle the Tenketsu launcher
 wmctrl -k on 2>/dev/null
-wmctrl -x -a tenketsu-shell 2>/dev/null
+wmctrl -a "Tenketsu Shell" 2>/dev/null
 exec tk-cmd launcher

@@ -22,6 +22,24 @@ nm-applet --indicator >/dev/null 2>&1 &
      --no-first-run --no-default-browser-check --disable-features=Translate --password-store=basic --start-maximized \
      --disable-session-crashed-bubble --noerrdialogs
 ) &
+# make the shell window THE desktop: no frame, always at the back, full screen, not in Alt+Tab
+(
+  for i in $(seq 1 120); do
+    W=$(xdotool search --name '^Tenketsu Shell$' 2>/dev/null | head -1)
+    [ -n "$W" ] && break; sleep 0.5
+  done
+  [ -n "$W" ] || exit 0
+  xdotool windowunmap --sync "$W"
+  xprop -id "$W" -f _NET_WM_WINDOW_TYPE 32a -set _NET_WM_WINDOW_TYPE _NET_WM_WINDOW_TYPE_DESKTOP
+  xdotool windowmap --sync "$W"
+  eval "$(xdotool getdisplaygeometry --shell)"
+  xdotool windowmove "$W" 0 0 windowsize "$W" "$WIDTH" "$HEIGHT"
+  # follow screen size changes (new monitor, resolution change)
+  while sleep 3; do
+    eval "$(xdotool getdisplaygeometry --shell)"
+    xdotool windowsize "$W" "$WIDTH" "$HEIGHT" 2>/dev/null || break
+  done
+) &
 # first-run helpers (e.g. the "one" edition installs Tenketsu One on first login)
 for f in /etc/xdg/autostart/tenketsu-*.desktop; do
   [ -f "$f" ] && sh -c "$(sed -n 's/^Exec=//p' "$f")" &
