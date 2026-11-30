@@ -1,0 +1,10 @@
+<resources>
+    <style name="Launcher" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#ff07070a</item>
+        <item name="android:statusBarColor">#00000000</item>
+        <item name="android:navigationBarColor">#00000000</item>
+        <item name="android:windowTranslucentStatus">false</item>
+        <item name="android:colorAccent">#ff3fd0e0</item>
+        <item name="android:windowShowWallpaper">false</item>
+    </style>
+</resources>

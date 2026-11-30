@@ -1,0 +1,17 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'com.tenketsu.launcher'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'com.tenketsu.launcher'
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+    if (file('tk-launcher.keystore').exists()) {
+        signingConfigs { tk { storeFile file('tk-launcher.keystore'); storePassword 'tenketsu'; keyAlias 'tk'; keyPassword 'tenketsu' } }
+        buildTypes { debug { signingConfig signingConfigs.tk } }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
