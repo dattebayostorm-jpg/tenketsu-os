@@ -21,6 +21,11 @@ jobs:
             -alias tk -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Tenketsu Launcher, O=Tenketsu Systems, C=IN"
       - run: gradle --no-daemon :app:assembleDebug
       - run: mkdir -p ../out && cp app/build/outputs/apk/debug/app-debug.apk ../out/TenketsuLauncher-1.0.apk && ls -la ../out
+      - name: Free disk space
+        working-directory: .
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android/sdk/ndk /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost; df -h /
+      - uses: actions/upload-artifact@v4
+        with: {name: TenketsuLauncher-apk, path: out/*.apk}
       - name: Enable KVM
         working-directory: .
         run: |
@@ -32,6 +37,8 @@ jobs:
           api-level: 34
           arch: x86_64
           target: google_apis
+          disk-size: 3000M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           working-directory: .
           script: |
             mkdir -p shots
@@ -46,5 +53,3 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: {name: launcher-screens, path: shots}
-      - uses: actions/upload-artifact@v4
-        with: {name: TenketsuLauncher-apk, path: out/*.apk}
