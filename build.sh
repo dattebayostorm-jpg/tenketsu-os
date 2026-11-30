@@ -114,7 +114,7 @@ mkdir -p /etc/chromium/policies/managed && cat > /etc/chromium/policies/managed/
 {"DefaultSearchProviderEnabled": true, "DefaultSearchProviderName": "Tenketsu Search",
  "DefaultSearchProviderSearchURL": "http://127.0.0.1:18790/?q={searchTerms}",
  "DefaultSearchProviderSuggestURL": "", "HomepageLocation": "http://127.0.0.1:18790/", "RestoreOnStartup": 4,
- "RestoreOnStartupURLs": ["http://127.0.0.1:18790/"], "MetricsReportingEnabled": false, "PromotionalTabsEnabled": false}
+ "RestoreOnStartupURLs": ["http://127.0.0.1:18790/"], "MetricsReportingEnabled": false, "PromotionalTabsEnabled": false, "BookmarkBarEnabled": false}
 EOM
 # calamares branding text
 if [ -d /etc/calamares/branding/debian ]; then

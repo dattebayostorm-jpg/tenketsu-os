@@ -22,7 +22,9 @@ DB = "index.db"
 
 def db():
     if not hasattr(local, "db"):
-        local.db = sqlite3.connect(f"file:{DB}?mode=ro", uri=True, timeout=30, check_same_thread=False)
+        # the OS ships its starter index in a read-only folder: open it "immutable" there (no -wal/-shm files needed)
+        ro = "&immutable=1" if not os.access(os.path.dirname(os.path.abspath(DB)), os.W_OK) else ""
+        local.db = sqlite3.connect(f"file:{DB}?mode=ro{ro}", uri=True, timeout=30, check_same_thread=False)
     return local.db
 
 
