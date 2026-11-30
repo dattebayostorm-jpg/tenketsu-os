@@ -346,7 +346,7 @@ public class MainActivity extends Activity {
         }
         if (!q.isEmpty()) {
             i.putExtra(Intent.EXTRA_TEXT, q); i.putExtra("query", q);
-            ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("ask", q));
+            ((android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("ask", q));
         }
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         startActivity(i);
