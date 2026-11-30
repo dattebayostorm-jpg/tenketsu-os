@@ -14,7 +14,7 @@ rm -rf "$WORK" && mkdir -p "$WORK" && cd "$WORK"
 lb config \
   --distribution bookworm --archive-areas "main contrib non-free non-free-firmware" \
   --debian-installer none --binary-images iso-hybrid --bootloaders "grub-efi syslinux" \
-  --iso-application "Tenketsu OS" --iso-publisher "Tenketsu Systems" --iso-volume "TENKETSU_OS" \
+  --iso-application "Tenketsu OS" --distribution-binary bookworm --iso-publisher "Tenketsu Systems" --iso-volume "TENKETSU_OS" \
   --image-name "tenketsu-os-${VERSION}-${EDITION}" --memtest none --apt-recommends false \
   --bootappend-live "boot=live components quiet splash username=tenketsu hostname=tenketsu locales=en_IN.UTF-8 keyboard-layouts=us timezone=Asia/Kolkata" \
   --cache-packages true
@@ -60,6 +60,8 @@ cat > $INC/etc/lightdm/lightdm.conf.d/50-tenketsu.conf <<'EOF'
 [Seat:*]
 user-session=tenketsu
 autologin-session=tenketsu
+autologin-user=tenketsu
+autologin-user-timeout=0
 greeter-session=lightdm-gtk-greeter
 EOF
 mkdir -p $INC/etc/lightdm && cat > $INC/etc/lightdm/lightdm-gtk-greeter.conf <<'EOF'
@@ -118,6 +120,8 @@ EOM
 if [ -d /etc/calamares/branding/debian ]; then
   sed -i 's/Debian GNU\/Linux/Tenketsu OS/g; s/productName:.*/productName:         "Tenketsu OS"/; s/shortProductName:.*/shortProductName:    "Tenketsu"/' /etc/calamares/branding/debian/branding.desc || true
 fi
+# after install, Calamares writes its own autologin choice; remove our live-only user line on the target
+mkdir -p /etc/calamares/modules && [ -f /etc/calamares/modules/shellprocess.conf ] || true
 sed -i 's/Install Debian/Install Tenketsu OS/' /usr/share/applications/install-debian.desktop 2>/dev/null || true
 # plymouth: simple dark spinner
 plymouth-set-default-theme spinner 2>/dev/null || true
