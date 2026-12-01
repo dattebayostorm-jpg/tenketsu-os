@@ -37,6 +37,14 @@ calamares calamares-settings-debian
 sudo locales tzdata bash-completion nano git unzip zip htop
 firmware-linux-free firmware-misc-nonfree firmware-iwlwifi firmware-realtek firmware-atheros firmware-brcm80211 firmware-intel-sound
 plymouth plymouth-themes
+light-locker xss-lock
+unattended-upgrades apt-config-auto-update
+blueman bluez cups system-config-printer printer-driver-gutenprint hplip
+flatpak
+ufw gufw
+redshift arandr
+ibus ibus-m17n m17n-db fonts-noto-core fonts-telu fonts-deva im-config
+xfce4-screenshooter simplescreenrecorder
 EOF
 
 INC=config/includes.chroot
@@ -121,8 +129,20 @@ if [ -d /etc/calamares/branding/debian ]; then
   sed -i 's/Debian GNU\/Linux/Tenketsu OS/g; s/productName:.*/productName:         "Tenketsu OS"/; s/shortProductName:.*/shortProductName:    "Tenketsu"/' /etc/calamares/branding/debian/branding.desc || true
 fi
 sed -i 's/Install Debian/Install Tenketsu OS/; s/^Icon=.*/Icon=tenketsu-one/' /usr/share/applications/install-debian.desktop 2>/dev/null || true
+# security updates install by themselves every day
+cat > /etc/apt/apt.conf.d/20auto-upgrades <<'EOM'
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Unattended-Upgrade "1";
+APT::Periodic::AutocleanInterval "7";
+EOM
+# firewall on by default: nothing from outside can connect in
+ufw default deny incoming >/dev/null 2>&1 || true
+ufw default allow outgoing >/dev/null 2>&1 || true
+sed -i 's/^ENABLED=.*/ENABLED=yes/' /etc/ufw/ufw.conf 2>/dev/null || true
+# thousands more apps: Flathub
+flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo || true
 # hide tools that aren't apps for normal people from the launcher
-for d in picom display-im6.q16 vim htop thunar-bulk-rename thunar-settings xfce4-terminal-settings org.xfce.mousepad-settings          nm-connection-editor pavucontrol lxpolkit debian-uxterm debian-xterm xterm uxterm org.xfce.mousepad-settings; do
+for d in light-locker-settings ibus-setup org.freedesktop.IBus.Setup im-config redshift redshift-gtk blueman-adapters gufw          picom display-im6.q16 vim htop thunar-bulk-rename thunar-settings xfce4-terminal-settings org.xfce.mousepad-settings          nm-connection-editor pavucontrol lxpolkit debian-uxterm debian-xterm xterm uxterm org.xfce.mousepad-settings; do
   f=/usr/share/applications/$d.desktop
   [ -f "$f" ] && echo "NoDisplay=true" >> "$f" || true
 done
@@ -145,6 +165,12 @@ for b in grub-pc grub-efi isolinux syslinux; do
   [ -d /usr/share/live/build/bootloaders/$b ] && cp -r /usr/share/live/build/bootloaders/$b config/bootloaders/ || true
 done
 { grep -rl "Debian" config/bootloaders 2>/dev/null || true; } | xargs -r sed -i 's/Debian GNU\/Linux/Tenketsu OS/g; s/Live system/Tenketsu OS/g' || true
+# our own boot splash (replaces the Debian one) in every bootloader that has one
+for f in $(find config/bootloaders -name 'splash.svg*' 2>/dev/null); do cp "$SRC/os/theme/splash.svg" "$f"; done
+find config/bootloaders -name 'splash.png' 2>/dev/null | while read -r f; do
+  rsvg-convert -w 640 -h 480 "$SRC/os/theme/splash.svg" -o "$f" 2>/dev/null || convert "$SRC/os/theme/splash.svg" "$f" 2>/dev/null || true
+done
+grep -rl "Debian" config/bootloaders 2>/dev/null | xargs -r sed -i 's/Debian GNU\/Linux/Tenketsu OS/g; s/Debian/Tenketsu OS/g' || true
 # isolinux: auto-boot after 5 seconds
 for f in config/bootloaders/isolinux/isolinux.cfg config/bootloaders/syslinux/syslinux.cfg; do
   if [ -f "$f" ]; then sed -i 's/^timeout .*/timeout 50/' "$f"; grep -q '^timeout' "$f" || echo "timeout 50" >> "$f"; fi

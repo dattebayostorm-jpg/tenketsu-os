@@ -9,6 +9,7 @@ import glob
 import json
 import mimetypes
 import os
+import re
 import secrets
 import shlex
 import shutil
@@ -324,8 +325,140 @@ def file_op(op, path, name=None):
         return {"ok": False, "error": str(e)}
 
 
+# ---------------- system settings (displays, night light, time, keyboard, updates, firewall, devices) ----------------
+def in_terminal(cmd, title="Tenketsu"):
+    subprocess.Popen([terminal(), "--title", title, "-e", "bash", "-c", cmd + "; echo; read -p 'Finished. Press Enter to close.'"]
+                     if terminal() == "xfce4-terminal" else [terminal(), "-e", "bash", "-c", cmd + "; read -p 'Press Enter to close.'"],
+                     start_new_session=True)
+
+
+def displays():
+    out, cur = [], None
+    for line in run("xrandr --query").splitlines():
+        if " connected" in line:
+            name = line.split()[0]
+            geo = next((t for t in line.split() if "x" in t and "+" in t), "")
+            cur = {"name": name, "primary": " primary " in line, "active": bool(geo), "geometry": geo, "modes": [], "current": None}
+            out.append(cur)
+        elif " disconnected" in line:
+            cur = None
+        elif cur is not None and line.startswith("   "):
+            p = line.split()
+            mode = p[0]
+            cur["modes"].append(mode)
+            if "*" in line:
+                cur["current"] = mode
+    return out
+
+
+def display_set(name, mode=None, layout=None):
+    ds = displays()
+    if not any(d["name"] == name for d in ds):
+        return False
+    if mode:
+        if not re.fullmatch(r"\d+x\d+i?", mode):
+            return False
+        run(["xrandr", "--output", name, "--mode", mode])
+    if layout in ("mirror", "extend", "only") and len(ds) > 1:
+        prim = next((d for d in ds if d["primary"]), ds[0])["name"]
+        if layout == "mirror":
+            run(["xrandr", "--output", name, "--auto", "--same-as", prim])
+        elif layout == "extend":
+            run(["xrandr", "--output", name, "--auto", "--right-of", prim])
+        elif layout == "only":
+            for d in ds:
+                if d["name"] != name:
+                    run(["xrandr", "--output", d["name"], "--off"])
+            run(["xrandr", "--output", name, "--auto", "--primary"])
+    return True
+
+
+def night_light(on=None):
+    c = load_conf()
+    if on is not None:
+        c["night"] = bool(on)
+        save_conf(c)
+        run("redshift -x" if not on else "redshift -P -O 4300")
+    return {"on": bool(c.get("night"))}
+
+
+def time_info():
+    d = {}
+    for line in run("timedatectl show").splitlines():
+        if "=" in line:
+            k, v = line.split("=", 1)
+            d[k] = v
+    zones = run("timedatectl list-timezones", 10).splitlines()
+    return {"timezone": d.get("Timezone", ""), "ntp": d.get("NTP") == "yes", "zones": zones}
+
+
+def time_set(tz=None, ntp=None):
+    if tz and re.fullmatch(r"[A-Za-z_]+(/[A-Za-z_+\-0-9]+)*", tz):
+        run(["pkexec", "timedatectl", "set-timezone", tz], 60)
+    if ntp is not None:
+        run(["pkexec", "timedatectl", "set-ntp", "true" if ntp else "false"], 60)
+    return time_info()
+
+
+KEYBOARDS = [("xkb:us::eng", "English (US)"), ("m17n:te:inscript2", "Telugu (InScript)"), ("m17n:te:itrans", "Telugu (phonetic: type 'telugu' → తెలుగు)"),
+             ("m17n:hi:inscript2", "Hindi (InScript)"), ("m17n:hi:itrans", "Hindi (phonetic: type 'namaste' → नमस्ते)"),
+             ("m17n:ta:itrans", "Tamil (phonetic)"), ("m17n:kn:itrans", "Kannada (phonetic)"), ("m17n:ml:itrans", "Malayalam (phonetic)"),
+             ("m17n:bn:itrans", "Bengali (phonetic)"), ("m17n:mr:itrans", "Marathi (phonetic)")]
+
+
+def keyboards(enable=None):
+    if enable is not None:
+        ids = [k for k in enable if k in dict(KEYBOARDS)] or ["xkb:us::eng"]
+        if "xkb:us::eng" not in ids:
+            ids.insert(0, "xkb:us::eng")
+        run(["gsettings", "set", "org.freedesktop.ibus.general", "preload-engines", str(ids)])
+        run(["ibus", "restart"])
+    cur = run("gsettings get org.freedesktop.ibus.general preload-engines")
+    on = re.findall(r"'([^']+)'", cur) or ["xkb:us::eng"]
+    return {"all": [{"id": k, "name": n, "on": k in on} for k, n in KEYBOARDS], "switch": "Alt + Shift"}
+
+
+def updates_check():
+    rows = [l for l in run("apt list --upgradable 2>/dev/null", 30).splitlines() if "/" in l]
+    fp = [l for l in run("flatpak remote-ls --updates --columns=application 2>/dev/null", 30).splitlines() if l.strip()]
+    auto = os.path.exists("/etc/apt/apt.conf.d/20auto-upgrades")
+    return {"apt": [r.split("/")[0] for r in rows][:200], "flatpak": fp[:100], "auto": auto,
+            "last": run("stat -c %Y /var/lib/apt/periodic/update-success-stamp 2>/dev/null")}
+
+
+def updates_install():
+    in_terminal("pkexec sh -c 'apt-get update && apt-get -y full-upgrade && apt-get -y autoremove'; flatpak update -y --noninteractive",
+                "Updating Tenketsu OS")
+    return True
+
+
+def firewall(on=None):
+    if on is not None:
+        run(["pkexec", "ufw", "--force", "enable" if on else "disable"], 60)
+    st = run(["pkexec", "--disable-internal-agent", "ufw", "status"], 5) or ""
+    return {"on": "Status: active" in st, "known": bool(st)}
+
+
+def flathub_search(q):
+    if not have("flatpak") or not q:
+        return []
+    out = []
+    for line in run(["flatpak", "search", "--columns=name,description,application,remotes", q], 20).splitlines():
+        p = line.split("\t")
+        if len(p) >= 4 and "flathub" in p[3]:
+            out.append({"name": p[0], "desc": p[1], "id": p[2]})
+    return out[:40]
+
+
+def flathub_install(app_id):
+    if not re.fullmatch(r"[A-Za-z0-9_.\-]+", app_id or ""):
+        return False
+    in_terminal(f"flatpak install -y --noninteractive flathub {app_id}", "Installing " + app_id)
+    return True
+
+
 def power(op):
-    cmds = {"lock": "loginctl lock-session || xdg-screensaver lock", "logout": "openbox --exit",
+    cmds = {"lock": "light-locker-command -l || loginctl lock-session || xdg-screensaver lock", "logout": "openbox --exit",
             "suspend": "systemctl suspend", "reboot": "systemctl reboot", "shutdown": "systemctl poweroff"}
     if op in cmds:
         subprocess.Popen(cmds[op], shell=True, start_new_session=True)
@@ -494,6 +627,35 @@ class H(BaseHTTPRequestHandler):
             return self.reply(list_dir(q.get("path") or b.get("path"), q.get("hidden") == "1"))
         if ep == "file":
             return self.reply(file_op(b.get("op"), b.get("path"), b.get("name")))
+        if ep == "displays":
+            if b:
+                return self.reply({"ok": display_set(b.get("name", ""), b.get("mode"), b.get("layout")), "list": displays()})
+            return self.reply(displays())
+        if ep == "night":
+            return self.reply(night_light(b.get("on") if b else None))
+        if ep == "time":
+            return self.reply(time_set(b.get("tz"), b.get("ntp")) if b else time_info())
+        if ep == "keyboards":
+            return self.reply(keyboards(b.get("enable") if b else None))
+        if ep == "updates":
+            return self.reply(updates_check())
+        if ep == "updates/install":
+            return self.reply({"ok": updates_install()})
+        if ep == "firewall":
+            return self.reply(firewall(b.get("on") if b else None))
+        if ep == "flathub":
+            return self.reply(flathub_search(q.get("q") or b.get("q", "")))
+        if ep == "flathub/install":
+            return self.reply({"ok": flathub_install(b.get("id", ""))})
+        if ep == "device":
+            tool = {"bluetooth": "blueman-manager", "printers": "system-config-printer", "displays": "arandr",
+                    "screenshot": "xfce4-screenshooter", "recorder": "simplescreenrecorder"}.get(b.get("what"))
+            if tool and have(tool):
+                subprocess.Popen([tool], start_new_session=True)
+            return self.reply({"ok": bool(tool and have(tool))})
+        if ep == "password":
+            in_terminal("passwd", "Change password")
+            return self.reply({"ok": True})
         if ep == "power":
             return self.reply({"ok": power(b.get("op"))})
         if ep == "conf":

@@ -43,7 +43,7 @@ jobs:
       - name: Build ISO (live-build in Debian 12)
         run: |
           sudo docker run --rm --privileged -e TK_VERSION=1.0 -v "$PWD":/src debian:bookworm bash -c \
-            "apt-get update -qq && apt-get install -y -qq live-build debootstrap squashfs-tools xorriso syslinux-utils isolinux grub-efi-amd64-bin grub-pc-bin mtools dosfstools python3 >/dev/null && bash /src/build.sh ${{ matrix.edition }}"
+            "apt-get update -qq && apt-get install -y -qq live-build debootstrap squashfs-tools xorriso syslinux-utils isolinux grub-efi-amd64-bin grub-pc-bin mtools dosfstools python3 librsvg2-bin >/dev/null && bash /src/build.sh ${{ matrix.edition }}"
           sudo chown -R $USER out; ls -lh out
       - name: Boot test in QEMU and take screenshots
         run: |

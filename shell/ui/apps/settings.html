@@ -3,7 +3,9 @@
 <body>
 <aside><h1>Settings</h1><nav id="nav">
   <button data-s="look" class="on">🎨 Appearance</button><button data-s="dock">▭ Dock</button><button data-s="net">📶 Network</button>
-  <button data-s="sound">🔊 Sound &amp; display</button><button data-s="one">✦ Tenketsu One</button><button data-s="about">ⓘ About</button>
+  <button data-s="sound">🔊 Sound &amp; brightness</button><button data-s="disp">🖥 Displays</button><button data-s="devices">🎧 Bluetooth &amp; printers</button>
+  <button data-s="lang">⌨ Language &amp; keyboard</button><button data-s="time">🕒 Date &amp; time</button><button data-s="updates">⬆ Updates</button>
+  <button data-s="security">🔒 Privacy &amp; security</button><button data-s="one">✦ Tenketsu One</button><button data-s="about">ⓘ About</button>
 </nav></aside>
 <main><div class="page" id="page"></div></main>
 <script src="app.js"></script>
@@ -31,7 +33,58 @@ const S = {
     <div class="row"><div>Web search engine<small>Where "Search the web" goes</small></div><select class="in" id="se">
     <option value="http://127.0.0.1:18790/">Tenketsu Search (our own)</option><option value="https://duckduckgo.com/">DuckDuckGo</option><option value="https://www.google.com/search">Google</option></select></div>`; },
   about() { return `<h2>About</h2><div id="ab">…</div>`; },
+  disp() { return `<h2>Displays</h2><div id="dl">Looking for screens…</div>
+    <div class="row"><div>Night light<small>Warmer colours in the evening, easier on your eyes</small></div><input type="checkbox" id="nl"></div>
+    <div class="row"><div>Advanced layout<small>Drag screens around</small></div><button class="btn ghost" data-dev="displays">Open</button></div>`; },
+  devices() { return `<h2>Bluetooth &amp; printers</h2>
+    <div class="row"><div>Bluetooth<small>Headphones, speakers, mice, keyboards</small></div><button class="btn" data-dev="bluetooth">Open Bluetooth</button></div>
+    <div class="row"><div>Printers<small>Add and manage printers</small></div><button class="btn" data-dev="printers">Open Printers</button></div>
+    <div class="row"><div>Screenshot<small>Or press the Print Screen key</small></div><button class="btn ghost" data-dev="screenshot">Take screenshot</button></div>
+    <div class="row"><div>Screen recorder</div><button class="btn ghost" data-dev="recorder">Open recorder</button></div>`; },
+  lang() { return `<h2>Language &amp; keyboard</h2><p style="color:var(--ink2)">Type in Indian languages anywhere. Switch keyboards with <b>Alt + Shift</b>.</p><div id="kb">…</div>`; },
+  time() { return `<h2>Date &amp; time</h2><div id="tm">…</div>`; },
+  updates() { return `<h2>Updates</h2><div id="up">Checking for updates…</div>`; },
+  security() { return `<h2>Privacy &amp; security</h2>
+    <div class="row"><div>Firewall<small>Blocks other computers from connecting to yours</small></div><input type="checkbox" id="fw"></div>
+    <div class="row"><div>Password<small>Change your login password</small></div><button class="btn ghost" id="pw">Change password</button></div>
+    <div class="row"><div>Lock screen now<small>Shortcut: Super + L</small></div><button class="btn ghost" id="lk">Lock</button></div>`; },
 };
+const HOOKS = {
+  async disp() {
+    const [ds, n] = await Promise.all([api("displays"), api("night")]);
+    $("nl").checked = n.on; $("nl").onchange = (e) => api("night", { on: e.target.checked });
+    $("dl").innerHTML = ds.length ? ds.map((d) => `<div class="row"><div>${esc(d.name)}${d.primary ? " (main)" : ""}<small>${d.active ? "On" : "Off"}</small></div>
+      <div style="display:flex;gap:8px"><select class="in" data-mode="${esc(d.name)}">${d.modes.map((m) => `<option ${m === d.current ? "selected" : ""}>${esc(m)}</option>`).join("")}</select>
+      ${ds.length > 1 ? `<select class="in" data-lay="${esc(d.name)}"><option value="">Layout…</option><option value="extend">Extend</option><option value="mirror">Mirror</option><option value="only">Only this screen</option></select>` : ""}</div></div>`).join("") : "No screens found.";
+    document.querySelectorAll("[data-mode]").forEach((s) => (s.onchange = () => api("displays", { name: s.dataset.mode, mode: s.value })));
+    document.querySelectorAll("[data-lay]").forEach((s) => (s.onchange = () => s.value && api("displays", { name: s.dataset.lay, layout: s.value })));
+  },
+  async lang() {
+    const k = await api("keyboards");
+    $("kb").innerHTML = k.all.map((x) => `<label class="row" style="cursor:pointer"><span>${esc(x.name)}</span><input type="checkbox" data-kb="${esc(x.id)}" ${x.on ? "checked" : ""} ${x.id === "xkb:us::eng" ? "disabled" : ""}></label>`).join("");
+    document.querySelectorAll("[data-kb]").forEach((c) => (c.onchange = () => api("keyboards", { enable: [...document.querySelectorAll("[data-kb]:checked")].map((x) => x.dataset.kb) })));
+  },
+  async time() {
+    const t = await api("time");
+    $("tm").innerHTML = `<div class="row"><div>Set time automatically<small>From the internet</small></div><input type="checkbox" id="ntp" ${t.ntp ? "checked" : ""}></div>
+      <div class="row"><div>Time zone</div><select class="in" id="tz">${t.zones.map((z) => `<option ${z === t.timezone ? "selected" : ""}>${esc(z)}</option>`).join("")}</select></div>`;
+    $("ntp").onchange = (e) => api("time", { ntp: e.target.checked });
+    $("tz").onchange = (e) => api("time", { tz: e.target.value });
+  },
+  async updates() {
+    const u = await api("updates"), n = u.apt.length + u.flatpak.length;
+    $("up").innerHTML = `<div class="row"><div>${n ? `<b>${n} updates available</b>` : "Tenketsu OS is up to date ✓"}<small>${u.auto ? "Security updates install automatically every day." : ""}</small></div>
+      <button class="btn" id="upd">${n ? "Update now" : "Check again"}</button></div>
+      ${n ? `<p style="color:var(--ink3);font-size:13px">${esc([...u.apt, ...u.flatpak].slice(0, 40).join(", "))}${n > 40 ? "…" : ""}</p>` : ""}`;
+    $("upd").onclick = () => n ? api("updates/install") : show("updates");
+  },
+  async security() {
+    const f = await api("firewall");
+    $("fw").checked = f.on; $("fw").onchange = (e) => api("firewall", { on: e.target.checked });
+    $("pw").onclick = () => api("password"); $("lk").onclick = () => api("power", { op: "lock" });
+  },
+};
+document.addEventListener("click", (e) => { const b = e.target.closest("[data-dev]"); if (b) api("device", { what: b.dataset.dev }); });
 async function show(k) {
   document.querySelectorAll("#nav button").forEach((b) => b.classList.toggle("on", b.dataset.s === k));
   $("page").innerHTML = S[k]();
@@ -65,6 +118,7 @@ async function show(k) {
     $("onest").innerHTML = o.up ? "<p>✅ Running.</p>" : `<p>${o.installed ? "Installed, not running." : "Not installed yet."}</p><button class="btn" id="oi">${o.installed ? "Start" : "Install Tenketsu One"}</button>`;
     if (!o.up) $("oi").onclick = () => o.installed ? api("launch", { id: "tenketsu-one" }) : api("one/install");
   }
+  if (HOOKS[k]) await HOOKS[k]();
   if (k === "about") {
     const s = await api("sys"), up = s.uptime;
     $("ab").innerHTML = [["System", s.os], ["Computer", s.host], ["Processor", s.cpu_model], ["Memory", s.mem_total + " GB"], ["Kernel", s.kernel],

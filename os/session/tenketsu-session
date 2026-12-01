@@ -14,6 +14,14 @@ picom -b --backend xrender --no-fading-openclose 2>/dev/null
 lxpolkit >/dev/null 2>&1 &
 dunst >/dev/null 2>&1 &
 nm-applet --indicator >/dev/null 2>&1 &
+# lock screen (Super+L, quick settings, and after suspend)
+light-locker --lock-on-suspend --lock-after-screensaver=0 >/dev/null 2>&1 &
+# Indian-language typing: switch keyboards with Alt+Shift
+export GTK_IM_MODULE=ibus QT_IM_MODULE=ibus XMODIFIERS=@im=ibus
+gsettings set org.freedesktop.ibus.general.hotkey triggers "['<Alt>Shift_L']" 2>/dev/null
+ibus-daemon -drx >/dev/null 2>&1 &
+# night light, if the user turned it on
+grep -q '"night": true' "$HOME/.config/tenketsu/shell.json" 2>/dev/null && redshift -P -O 4300 >/dev/null 2>&1 &
 # Tenketsu One (if installed) starts with the desktop
 [ -x "$HOME/.local/bin/tenketsu-one" ] && "$HOME/.local/bin/tenketsu-one" --background >/dev/null 2>&1 &
 (

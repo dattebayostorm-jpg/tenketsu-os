@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><title>Store</title><link rel="stylesheet" href="app.css"></head>
 <body>
 <aside><h1>Store</h1><nav id="nav"></nav></aside>
-<main><div class="tool"><input id="q" placeholder="Search apps"></div><div class="page" style="max-width:none" id="page"></div></main>
+<main><div class="tool"><input id="q" placeholder="Search apps (and thousands more on Flathub)"></div><div class="page" style="max-width:none" id="page"></div></main>
 <script src="app.js"></script>
 <script>
 let ALL = [], INST = new Set(), cat = "All";
@@ -13,12 +13,25 @@ async function load() {
   $("nav").innerHTML = cats.map((c) => `<button data-c="${c}" class="${c === cat ? "on" : ""}">${c}</button>`).join("");
   render();
 }
+let flat = [], flatQ = "", flatT;
+async function flathub(q) {
+  flatQ = q; if (q.length < 3) { flat = []; return render(); }
+  const r = await api("flathub?q=" + encodeURIComponent(q)).catch(() => []);
+  if (flatQ === q) { flat = r; render(); }
+}
 function render() {
   const q = $("q").value.toLowerCase();
+  clearTimeout(flatT); flatT = setTimeout(() => { if ($("q").value.trim() !== flatQ) flathub($("q").value.trim()); }, 500);
   const list = ALL.filter((a) => (cat === "All" || a.cat === cat) && (!q || (a.name + a.desc).toLowerCase().includes(q)));
   $("page").innerHTML = `<div class="cards">${list.map((a) => `<div class="card"><h3>${esc(a.name)}</h3><p>${esc(a.desc)}</p>
-    ${INST.has(a.pkg) ? `<button class="btn ghost" disabled>Installed</button>` : `<button class="btn" data-pkg="${esc(a.pkg)}">Install</button>`}</div>`).join("")}</div>`;
+    ${INST.has(a.pkg) ? `<button class="btn ghost" disabled>Installed</button>` : `<button class="btn" data-pkg="${esc(a.pkg)}">Install</button>`}</div>`).join("")}</div>` +
+    (flat.length ? `<h3 style="margin:26px 0 12px">More apps from Flathub</h3><div class="cards">${flat.map((a) => `<div class="card"><h3>${esc(a.name)}</h3><p>${esc(a.desc)}</p>
+      <button class="btn" data-flat="${esc(a.id)}">Install</button></div>`).join("")}</div>` : (q.length > 2 ? `<p style="color:var(--ink3);margin-top:20px">Searching thousands more apps on Flathub…</p>` : ""));
 }
+$("page").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-flat]"); if (!b) return;
+  b.textContent = "Installing…"; b.disabled = true; await api("flathub/install", { id: b.dataset.flat });
+});
 $("nav").onclick = (e) => { const b = e.target.closest("button"); if (b) { cat = b.dataset.c; load(); } };
 $("q").oninput = render;
 $("page").onclick = async (e) => {

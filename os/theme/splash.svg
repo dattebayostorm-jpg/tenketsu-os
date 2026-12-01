@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480" viewBox="0 0 640 480">
+  <defs>
+    <radialGradient id="a" cx="25%" cy="20%" r="70%"><stop offset="0" stop-color="#1b5d66"/><stop offset="1" stop-color="#07070a"/></radialGradient>
+    <radialGradient id="b" cx="85%" cy="90%" r="60%"><stop offset="0" stop-color="#3a2a7a" stop-opacity=".8"/><stop offset="1" stop-color="#07070a" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="640" height="480" fill="url(#a)"/>
+  <rect width="640" height="480" fill="url(#b)"/>
+  <circle cx="320" cy="150" r="46" fill="none" stroke="#ededee" stroke-width="12"/>
+  <circle cx="320" cy="150" r="21" fill="#3fd0e0"/>
+  <text x="320" y="245" fill="#ededee" font-family="sans-serif" font-size="34" font-weight="600" text-anchor="middle">Tenketsu OS</text>
+  <text x="320" y="272" fill="#a1a1aa" font-family="sans-serif" font-size="14" text-anchor="middle">by Tenketsu Systems</text>
+</svg>
