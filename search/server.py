@@ -7,9 +7,11 @@ import json
 import os
 import sqlite3
 import threading
+import time
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
 
+import answers
 import engine
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -17,6 +19,7 @@ WEB = os.path.join(HERE, "web")
 TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "application/javascript", ".svg": "image/svg+xml",
          ".png": "image/png", ".json": "application/json"}
 local = threading.local()
+CACHE = {}
 DB = "index.db"
 
 
@@ -45,14 +48,48 @@ class H(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def run_search(self, path, q, p):
+        u_path = path
+        d = db()
+        if u_path == "/api/images":
+            return (engine.search_images(d, q, 40, (p - 1) * 40))
+        if u_path == "/api/news":
+            r = engine.search_news(d, q, 10, (p - 1) * 10)
+        else:
+            r = engine.search(d, q, 10, (p - 1) * 10)
+            if p == 1:
+                r["answer"] = answers.instant(d, q)
+        try:
+            dym = engine.did_you_mean(d, q) if r["total"] < 30 or p == 1 else None
+        except sqlite3.Error:
+            dym = None
+        if dym and dym != q.lower().strip():
+            r["dym"] = dym
+            if r["total"] == 0 or engine.has_unknown_word(d, q):   # a word we've never seen: show the fixed spelling's results
+                r2 = engine.search(d, dym, 10, 0) if u_path == "/api/search" else engine.search_news(d, dym, 10, 0)
+                r2["fixed_from"], r2["dym"] = q, dym
+                if u_path == "/api/search":
+                    r2["answer"] = answers.instant(d, dym)
+                r = r2
+        return r
+
     def do_GET(self):
         u = urlparse(self.path)
         qs = {k: v[0] for k, v in parse_qs(u.query).items()}
         try:
-            if u.path == "/api/search":
+            if u.path in ("/api/search", "/api/news", "/api/images"):
                 q = qs.get("q", "")[:200]
                 p = max(1, min(50, int(qs.get("p", 1) or 1)))
-                return self.send(200, engine.search(db(), q, 10, (p - 1) * 10))
+                key = (u.path, q.strip().lower(), p)
+                hit = CACHE.get(key)
+                if hit and time.time() - hit[0] < (300 if u.path == "/api/news" else 1800):
+                    return self.send(200, hit[1])
+                r = self.run_search(u.path, q, p)
+                CACHE[key] = (time.time(), r)
+                if len(CACHE) > 2000:
+                    for k in sorted(CACHE, key=lambda k: CACHE[k][0])[:500]:
+                        CACHE.pop(k, None)
+                return self.send(200, r)
             if u.path == "/api/stats":
                 return self.send(200, engine.stats(db()))
             if u.path == "/api/suggest":

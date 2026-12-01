@@ -34,7 +34,19 @@ https://news.ycombinator.com/ https://www.bbc.com/news https://www.thehindu.com/
 https://www.espncricinfo.com/ https://github.com/trending https://stackoverflow.com/questions https://www.gutenberg.org/
 https://www.britannica.com/ https://www.nationalgeographic.com/ https://www.imdb.com/chart/top/ https://www.w3schools.com/
 https://www.geeksforgeeks.org/ https://www.ndtv.com/ https://timesofindia.indiatimes.com/ https://www.wikihow.com/Main-Page
-https://dattebayostorm-jpg.github.io/ https://github.com/dattebayostorm-jpg/tenketsu-one""".split()
+https://dattebayostorm-jpg.github.io/ https://github.com/dattebayostorm-jpg/tenketsu-one
+https://te.wikipedia.org/wiki/ https://hi.wikipedia.org/wiki/ https://www.eenadu.net/ https://www.sakshi.com/
+https://telugu.oneindia.com/ https://www.bbc.com/telugu https://www.bbc.com/hindi https://www.amarujala.com/
+https://www.bhaskar.com/ https://www.jagran.com/ https://www.andhrajyothy.com/ https://ntnews.com/
+https://www.hindustantimes.com/ https://www.livemint.com/ https://www.indiatoday.in/ https://www.news18.com/
+https://telanganatoday.com/ https://www.deccanchronicle.com/ https://apnews.com/ https://www.npr.org/
+https://www.theguardian.com/international https://www.aljazeera.com/ https://unsplash.com/ https://commons.wikimedia.org/wiki/Main_Page
+https://www.nationalgeographic.com/animals https://www.isro.gov.in/Gallery.html""".split()
+
+NEWS_SEEDS = """https://www.bbc.com/news https://www.thehindu.com/ https://indianexpress.com/ https://www.ndtv.com/
+https://timesofindia.indiatimes.com/ https://www.hindustantimes.com/ https://www.livemint.com/ https://www.indiatoday.in/
+https://telanganatoday.com/ https://www.deccanchronicle.com/ https://apnews.com/ https://www.theguardian.com/international
+https://www.aljazeera.com/ https://www.espncricinfo.com/ https://news.ycombinator.com/ https://www.npr.org/""".split()
 
 
 def norm(u):
@@ -126,7 +138,8 @@ class Crawler:
 
     def fetch(self, url, depth):
         host = urlparse(url).netloc
-        if self.host_count.get(host, 0) >= self.cap or not self.allowed(url):
+        news = engine.is_news(host.removeprefix("www."))
+        if (self.host_count.get(host, 0) >= self.cap and not news) or not self.allowed(url):
             return
         self.wait_host(host)
         r = self.sess.get(url, timeout=15, allow_redirects=True, stream=True)
@@ -148,17 +161,42 @@ class Crawler:
                 u = norm(urljoin(final, a["href"]))
                 if u:
                     links.append((u, a.get_text(" ", strip=True)[:100]))
+        # images worth searching: real content pictures with a description (alt text), not icons/logos/trackers
+        imgs = []
+        for im in soup.find_all("img"):
+            src = im.get("src") or im.get("data-src") or ""
+            alt = (im.get("alt") or "").strip()
+            if not src or src.startswith("data:") or len(alt) < 4 or re.search(r"(logo|icon|sprite|pixel|avatar|badge|spinner|blank)", src, re.I):
+                continue
+            try:
+                w = int(re.sub(r"\D", "", str(im.get("width") or "0")) or 0)
+            except ValueError:
+                w = 0
+            if 0 < w < 120:
+                continue
+            imgs.append((urljoin(final, src)[:500], alt[:200]))
+            if len(imgs) >= 12:
+                break
         for t in soup(["script", "style", "noscript", "nav", "footer", "header", "aside", "form", "svg"]):
             t.decompose()
         body = re.sub(r"\s+", " ", soup.get_text(" ", strip=True))[:60000]
         if "noindex" in rm or len(body) < 200:
             return
         with self.lock:
-            cur = self.db.execute("INSERT OR IGNORE INTO pages(url, host, title, descr, body, fetched) VALUES(?,?,?,?,?,?)",
-                                  (final, urlparse(final).netloc, title, descr, body, time.time()))
-            if not cur.lastrowid or cur.rowcount == 0:
-                return
-            pid = cur.lastrowid
+            old = self.db.execute("SELECT id FROM pages WHERE url=?", (final,)).fetchone()
+            if old:
+                if not engine.is_news(urlparse(final).netloc.removeprefix("www.")):
+                    return
+                # news pages change: refresh the text and re-index it
+                pid = old[0]
+                self.db.execute("UPDATE pages SET title=?, descr=?, body=?, fetched=?, indexed=0 WHERE id=?",
+                                (title, descr, body, time.time(), pid))
+                self.db.execute("DELETE FROM links WHERE src=?", (pid,))
+            else:
+                cur = self.db.execute("INSERT INTO pages(url, host, title, descr, body, fetched) VALUES(?,?,?,?,?,?)",
+                                      (final, urlparse(final).netloc, title, descr, body, time.time()))
+                pid = cur.lastrowid
+            self.db.executemany("INSERT OR IGNORE INTO images(page, src, alt) VALUES(?,?,?)", [(pid, s, a) for s, a in imgs])
             self.host_count[host] = self.host_count.get(host, 0) + 1
             uniq = {}
             for u, a in links:
@@ -175,7 +213,14 @@ class Crawler:
         for t in ts:
             t.start()
         last_index = time.time()
+        last_news = 0
         while True:
+            if time.time() - last_news > 3600:          # every hour: re-visit news front pages so headlines stay fresh
+                with self.lock:
+                    self.db.executemany("INSERT OR REPLACE INTO frontier VALUES(?,0,?,0)", [(u, 0) for u in NEWS_SEEDS])
+                    self.db.executemany("UPDATE frontier SET done=0, depth=1 WHERE url IN (SELECT dst FROM links l JOIN pages p "
+                                        "ON p.id=l.src WHERE p.url=?) AND done=1", [(u,) for u in NEWS_SEEDS])
+                last_news = time.time()
             time.sleep(5)
             with self.lock:
                 self.db.commit()

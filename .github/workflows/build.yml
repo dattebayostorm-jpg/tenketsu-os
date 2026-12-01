@@ -18,7 +18,7 @@ jobs:
         run: |
           pip install requests beautifulsoup4
           cd search && timeout 900 python3 -u crawler.py --db index.db --max 8000 --threads 32 --cap 300 --hours 0.2 | tail -3
-          python3 -c "import engine;db=engine.connect('index.db');db.execute('DELETE FROM frontier');db.commit();db.isolation_level=None;db.execute('VACUUM');db.execute('PRAGMA journal_mode=DELETE');print(engine.stats(db))"
+          python3 -c "import engine;db=engine.connect('index.db');db.execute('DELETE FROM frontier');db.commit();engine.build_vocab(db);db.execute('CREATE INDEX IF NOT EXISTS pages_len ON pages(indexed, id, len)');db.execute('CREATE INDEX IF NOT EXISTS pages_title ON pages(title)');db.commit();db.isolation_level=None;db.execute('VACUUM');db.execute('PRAGMA journal_mode=DELETE');print(engine.stats(db))"
           python3 -c "import engine;db=engine.connect('index.db');r=engine.search(db,'python programming',3);print([x['title'] for x in r['results']])"
           ls -lh index.db
       - name: Hand the index to the ISO jobs (via a cache release, not artifact storage)
