@@ -80,6 +80,7 @@ jobs:
           if [ "${{ matrix.edition }}" = standard ]; then N=tenketsu-os-1.0.iso; else N=tenketsu-os-1.0-with-tenketsu-one.iso; fi
           mv out/*.iso "rel/$N"; (cd rel && sha256sum "$N" | sed 's/  / /' > "$N.sha256")
           for f in shots/*.png; do cp "$f" "rel/${{ matrix.edition }}-$(basename "$f")"; done
+          grep -a "Linux version" shots/serial.log | head -1 > "rel/${{ matrix.edition }}-kernel.txt" || true
           gh release upload v1.0-preview rel/* -R "$R" --clobber
       - name: Keep the screenshots even if a step failed
         if: failure()
