@@ -457,6 +457,136 @@ def flathub_install(app_id):
     return True
 
 
+def drivers():
+    """Like Ubuntu's 'Additional Drivers': what hardware is there and which extra driver would help."""
+    gpus = [l.split(": ", 1)[-1] for l in run("lspci").splitlines() if re.search(r"VGA|3D|Display", l)]
+    nv = run("nvidia-detect 2>/dev/null", 20)
+    rec = None
+    m = re.search(r"It is recommended to install the\s+(\S+)\s+package", nv)
+    if m:
+        rec = m.group(1)
+    installed = rec and "ii" in run(f"dpkg -l {rec} 2>/dev/null | tail -1")
+    wifi = [l.split(": ", 1)[-1] for l in run("lspci").splitlines() if re.search(r"Network|Wireless", l)]
+    return {"gpus": gpus, "wifi": wifi, "recommended": rec, "installed": bool(installed)}
+
+
+def drivers_install(pkg):
+    if not re.fullmatch(r"nvidia-(driver|tesla-\d+-driver|legacy-\d+xx-driver)", pkg or ""):
+        return False
+    in_terminal(f"pkexec sh -c 'apt-get update && apt-get install -y linux-headers-amd64 {pkg} firmware-misc-nonfree' && echo 'Restart the computer to use the new driver.'",
+                "Installing driver")
+    return True
+
+
+SERVICES = {"ssh": ("ssh.service", "Remote login (SSH)"), "cockpit": ("cockpit.socket", "Web dashboard (Cockpit, port 9090)")}
+
+
+def services(name=None, on=None):
+    if name in SERVICES and on is not None:
+        run(["pkexec", "systemctl", "enable" if on else "disable", "--now", SERVICES[name][0]], 60)
+    return {k: {"label": v[1], "on": run(["systemctl", "is-active", v[0]]) == "active",
+                "installed": bool(run(["systemctl", "list-unit-files", v[0], "--no-legend"]))} for k, v in SERVICES.items()}
+
+
+def security_status():
+    aa = run("aa-enabled 2>/dev/null") == "Yes"
+    return {"apparmor": aa, "auditd": run(["systemctl", "is-active", "auditd"]) == "active",
+            "firewall": firewall()["on"], "encrypted": "crypt" in run("lsblk -o TYPE")}
+
+
+# Security Lab: Kali Linux tools inside a container (distrobox), so they can't break the main system.
+KALI_GROUPS = [("kali-linux-default", "Kali default toolset", "The standard Kali set: nmap, Metasploit, Burp Suite, sqlmap, John, Hydra, Wireshark and more."),
+               ("kali-tools-top10", "Top 10 tools", "The ten most-used Kali tools only. Small and quick."),
+               ("kali-tools-web", "Web app testing", "Burp Suite, ZAP, sqlmap, nikto, ffuf, wfuzz…"),
+               ("kali-tools-wireless", "Wireless", "Aircrack-ng, Kismet, Wifite, Reaver…"),
+               ("kali-tools-passwords", "Passwords", "John the Ripper, Hashcat, Hydra, CeWL…"),
+               ("kali-tools-forensics", "Forensics", "Autopsy, Sleuth Kit, Volatility, binwalk…"),
+               ("kali-tools-reverse-engineering", "Reverse engineering", "Ghidra, radare2, gdb…"),
+               ("kali-tools-information-gathering", "Information gathering", "nmap, recon-ng, theHarvester, amass…")]
+
+
+def lab_status():
+    have_box = bool(run("distrobox list --no-color 2>/dev/null | grep -w kali", 20))
+    return {"distrobox": have("distrobox"), "kali": have_box, "groups": [{"pkg": p, "name": n, "desc": d} for p, n, d in KALI_GROUPS]}
+
+
+def lab_action(what, pkg=None):
+    if what == "setup":
+        in_terminal("distrobox create --yes --name kali --image docker.io/kalilinux/kali-rolling:latest && "
+                    "distrobox enter kali -- sudo sh -c 'apt-get update && apt-get install -y kali-tools-top10' && "
+                    "distrobox-export --app wireshark 2>/dev/null; echo 'Kali toolbox ready. Open it from Security Lab.'",
+                    "Setting up Security Lab")
+        return True
+    if what == "terminal":
+        in_terminal("distrobox enter kali", "Kali (Security Lab)")
+        return True
+    if what == "install" and pkg in {g[0] for g in KALI_GROUPS}:
+        in_terminal(f"distrobox enter kali -- sudo sh -c 'apt-get update && apt-get install -y {pkg}'", "Installing " + pkg)
+        return True
+    if what == "remove":
+        in_terminal("distrobox rm --force kali", "Removing Security Lab")
+        return True
+    return False
+
+
+# Arch box: Arch Linux + the AUR (via yay) in a container, for the newest software without risking the main system.
+def arch_status():
+    return {"distrobox": have("distrobox"), "arch": bool(run("distrobox list --no-color 2>/dev/null | grep -w arch", 20))}
+
+
+def arch_action(what, pkg=None):
+    if what == "setup":
+        in_terminal("distrobox create --yes --name arch --image docker.io/library/archlinux:latest && "
+                    "distrobox enter arch -- sh -c 'sudo pacman -Syu --noconfirm base-devel git && cd /tmp && "
+                    "git clone https://aur.archlinux.org/yay-bin.git && cd yay-bin && makepkg -si --noconfirm' && "
+                    "echo 'Arch box ready: open it and use pacman or yay (AUR).'", "Setting up Arch box")
+        return True
+    if what == "terminal":
+        in_terminal("distrobox enter arch", "Arch box")
+        return True
+    if what == "install" and re.fullmatch(r"[a-z0-9@._+\-]+", pkg or ""):
+        in_terminal(f"distrobox enter arch -- yay -S --noconfirm {pkg} && distrobox enter arch -- distrobox-export --app {pkg} 2>/dev/null; true",
+                    "Installing " + pkg + " (AUR)")
+        return True
+    if what == "remove":
+        in_terminal("distrobox rm --force arch", "Removing Arch box")
+        return True
+    return False
+
+
+def aur_search(q):
+    """Search the AUR through its public web API (no Arch box needed just to look)."""
+    if not q:
+        return []
+    try:
+        import urllib.parse
+        import urllib.request
+        u = "https://aur.archlinux.org/rpc/v5/search/" + urllib.parse.quote(q) + "?by=name-desc"
+        d = json.loads(urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "TenketsuOS"}), timeout=8).read())
+        res = sorted(d.get("results", []), key=lambda x: -(x.get("Popularity") or 0))[:30]
+        return [{"name": r["Name"], "desc": r.get("Description") or "", "id": r["Name"], "votes": r.get("NumVotes", 0)} for r in res]
+    except Exception:
+        return []
+
+
+def snap_search(q):
+    if not have("snap") or not q:
+        return []
+    out = []
+    for line in run(["snap", "find", q], 20).splitlines()[1:]:
+        p = line.split(None, 4)
+        if len(p) >= 5:
+            out.append({"name": p[0], "desc": p[4], "id": p[0]})
+    return out[:30]
+
+
+def snap_install(name):
+    if not re.fullmatch(r"[a-z0-9][a-z0-9\-]*", name or ""):
+        return False
+    in_terminal(f"pkexec snap install {name}", "Installing " + name)
+    return True
+
+
 def power(op):
     cmds = {"lock": "light-locker-command -l || loginctl lock-session || xdg-screensaver lock", "logout": "openbox --exit",
             "suspend": "systemctl suspend", "reboot": "systemctl reboot", "shutdown": "systemctl poweroff"}
@@ -647,6 +777,28 @@ class H(BaseHTTPRequestHandler):
             return self.reply(flathub_search(q.get("q") or b.get("q", "")))
         if ep == "flathub/install":
             return self.reply({"ok": flathub_install(b.get("id", ""))})
+        if ep == "drivers":
+            return self.reply(drivers())
+        if ep == "drivers/install":
+            return self.reply({"ok": drivers_install(b.get("pkg", ""))})
+        if ep == "services":
+            return self.reply(services(b.get("name"), b.get("on")) if b else services())
+        if ep == "secstatus":
+            return self.reply(security_status())
+        if ep == "lab":
+            return self.reply(lab_status())
+        if ep == "lab/do":
+            return self.reply({"ok": lab_action(b.get("what"), b.get("pkg"))})
+        if ep == "arch":
+            return self.reply(arch_status())
+        if ep == "arch/do":
+            return self.reply({"ok": arch_action(b.get("what"), b.get("pkg"))})
+        if ep == "aur":
+            return self.reply(aur_search(q.get("q") or b.get("q", "")))
+        if ep == "snap":
+            return self.reply(snap_search(q.get("q") or b.get("q", "")))
+        if ep == "snap/install":
+            return self.reply({"ok": snap_install(b.get("id", ""))})
         if ep == "device":
             tool = {"bluetooth": "blueman-manager", "printers": "system-config-printer", "displays": "arandr",
                     "screenshot": "xfce4-screenshooter", "recorder": "simplescreenrecorder"}.get(b.get("what"))

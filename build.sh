@@ -16,7 +16,7 @@ lb config \
   --debian-installer none --binary-images iso-hybrid --bootloaders "grub-efi syslinux" \
   --iso-application "Tenketsu OS" --iso-publisher "Tenketsu Systems" --iso-volume "TENKETSU_OS" \
   --image-name "tenketsu-os-${VERSION}-${EDITION}" --memtest none --apt-recommends false \
-  --bootappend-live "boot=live components username=tenketsu console=tty0 console=ttyS0,115200 hostname=tenketsu locales=en_IN.UTF-8 keyboard-layouts=us timezone=Asia/Kolkata" \
+  --bootappend-live "boot=live components username=tenketsu user-default-groups=audio,cdrom,dip,floppy,video,plugdev,netdev,bluetooth,lpadmin,scanner,wireshark,sudo console=tty0 console=ttyS0,115200 hostname=tenketsu locales=en_IN.UTF-8 keyboard-layouts=us timezone=Asia/Kolkata" \
   --cache-packages true
 
 mkdir -p config/package-lists config/hooks/normal config/includes.chroot
@@ -45,6 +45,10 @@ ufw gufw
 redshift arandr
 ibus ibus-m17n m17n-db fonts-noto-core fonts-telu fonts-deva im-config
 xfce4-screenshooter simplescreenrecorder
+snapd nvidia-detect pciutils usbutils
+distrobox podman uidmap slirp4netns fuse-overlayfs
+cockpit openssh-server apparmor apparmor-profiles apparmor-utils auditd lvm2 cryptsetup
+nmap wireshark-qt
 EOF
 
 INC=config/includes.chroot
@@ -139,6 +143,10 @@ EOM
 ufw default deny incoming >/dev/null 2>&1 || true
 ufw default allow outgoing >/dev/null 2>&1 || true
 sed -i 's/^ENABLED=.*/ENABLED=yes/' /etc/ufw/ufw.conf 2>/dev/null || true
+# server tools are installed but OFF until the user turns them on in Settings
+systemctl disable ssh.service cockpit.socket 2>/dev/null || true
+# Wireshark without root (the user is added to the group by Calamares/live-config via EXTRA groups below)
+echo "wireshark-common wireshark-common/install-setuid boolean true" | debconf-set-selections || true
 # thousands more apps: Flathub
 flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo || true
 # hide tools that aren't apps for normal people from the launcher

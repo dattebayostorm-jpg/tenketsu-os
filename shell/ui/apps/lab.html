@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Security Lab</title><link rel="stylesheet" href="app.css"></head>
+<body>
+<aside><h1>Security Lab</h1><nav id="nav">
+  <button data-s="kali" class="on">🛡 Kali tools</button><button data-s="arch">🏹 Arch box (AUR)</button><button data-s="rules">📜 Rules</button>
+</nav></aside>
+<main><div class="page" id="page"></div></main>
+<script src="app.js"></script>
+<script>
+const RULES = `<p>Security tools are powerful. Use them only on:</p>
+  <ul style="color:var(--ink2);line-height:1.9"><li>your own computers, phones and networks</li><li>practice labs and CTF challenges (TryHackMe, Hack The Box, OverTheWire…)</li>
+  <li>systems where the owner gave you <b>written permission</b></li></ul>
+  <p style="color:var(--ink2)">Scanning or attacking other people's systems without permission is illegal in India (IT Act 2000) and almost everywhere else.</p>`;
+const S = {
+  async kali() {
+    const s = await api("lab");
+    if (!localStorage.getItem("lab-ok")) return `<h2>Before you start</h2>${RULES}<button class="btn" id="agree">I understand. Use only with permission.</button>`;
+    return `<h2>Kali tools</h2><p style="color:var(--ink2)">The full Kali Linux toolset runs in its own container, so it can't break Tenketsu OS. Everything happens in a terminal window you can watch.</p>
+      ${s.kali ? `<div class="row"><div>Kali toolbox is ready<small>Opens a Kali terminal with all installed tools</small></div><button class="btn" data-do="terminal">Open Kali terminal</button></div>
+        <h3 style="margin-top:24px">Add tool groups</h3><div class="cards">${s.groups.map((g) => `<div class="card"><h3>${esc(g.name)}</h3><p>${esc(g.desc)}</p><button class="btn ghost" data-do="install" data-pkg="${esc(g.pkg)}">Install</button></div>`).join("")}</div>
+        <div class="row" style="margin-top:24px"><div>Remove the Kali toolbox<small>Frees the disk space it uses</small></div><button class="btn ghost" data-do="remove">Remove</button></div>`
+      : `<div class="row"><div>Set up the Kali toolbox<small>Downloads Kali (about 1–2 GB with the top-10 tools). Needs internet.</small></div><button class="btn" data-do="setup">Set up</button></div>`}`;
+  },
+  async arch() {
+    const s = await api("arch");
+    return `<h2>Arch box</h2><p style="color:var(--ink2)">Arch Linux and the <b>AUR</b> (the biggest community app collection on Linux) in a container. Apps you install show up in your launcher. Always the newest versions.</p>
+      ${s.arch ? `<div class="row"><div>Arch box is ready<small>Use pacman or yay inside it</small></div><button class="btn" data-arch="terminal">Open Arch terminal</button></div>
+        <div class="tool" style="padding:12px 0"><input id="aq" placeholder="Search the AUR, e.g. visual studio code"></div><div id="ar"></div>`
+      : `<div class="row"><div>Set up the Arch box<small>Downloads Arch Linux (about 500 MB). Needs internet.</small></div><button class="btn" data-arch="setup">Set up</button></div>`}`;
+  },
+  rules() { return `<h2>Rules</h2>${RULES}`; },
+};
+let cur = "kali";
+async function show(k) {
+  cur = k;
+  document.querySelectorAll("#nav button").forEach((b) => b.classList.toggle("on", b.dataset.s === k));
+  $("page").innerHTML = await S[k]();
+  if ($("agree")) $("agree").onclick = () => { localStorage.setItem("lab-ok", "1"); show("kali"); };
+  if ($("aq")) { let t; $("aq").oninput = () => { clearTimeout(t); t = setTimeout(async () => {
+    const r = await api("aur?q=" + encodeURIComponent($("aq").value.trim()));
+    $("ar").innerHTML = r.map((a) => `<div class="row"><div>${esc(a.name)}<small>${esc(a.desc)} · ${a.votes} votes</small></div><button class="btn ghost" data-arch="install" data-pkg="${esc(a.id)}">Install</button></div>`).join("");
+  }, 400); }; }
+}
+document.addEventListener("click", async (e) => {
+  const n = e.target.closest("#nav button"); if (n) return show(n.dataset.s);
+  const d = e.target.closest("[data-do]"); if (d) { d.textContent = "Working… (see terminal)"; await api("lab/do", { what: d.dataset.do, pkg: d.dataset.pkg }); }
+  const a = e.target.closest("[data-arch]"); if (a) { a.textContent = "Working… (see terminal)"; await api("arch/do", { what: a.dataset.arch, pkg: a.dataset.pkg }); }
+});
+show("kali");
+</script>
+</body></html>

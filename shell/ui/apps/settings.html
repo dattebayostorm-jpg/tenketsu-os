@@ -5,6 +5,7 @@
   <button data-s="look" class="on">🎨 Appearance</button><button data-s="dock">▭ Dock</button><button data-s="net">📶 Network</button>
   <button data-s="sound">🔊 Sound &amp; brightness</button><button data-s="disp">🖥 Displays</button><button data-s="devices">🎧 Bluetooth &amp; printers</button>
   <button data-s="lang">⌨ Language &amp; keyboard</button><button data-s="time">🕒 Date &amp; time</button><button data-s="updates">⬆ Updates</button>
+  <button data-s="drivers">🧩 Drivers</button><button data-s="server">🌐 Remote &amp; server</button>
   <button data-s="security">🔒 Privacy &amp; security</button><button data-s="one">✦ Tenketsu One</button><button data-s="about">ⓘ About</button>
 </nav></aside>
 <main><div class="page" id="page"></div></main>
@@ -49,7 +50,22 @@ const S = {
     <div class="row"><div>Password<small>Change your login password</small></div><button class="btn ghost" id="pw">Change password</button></div>
     <div class="row"><div>Lock screen now<small>Shortcut: Super + L</small></div><button class="btn ghost" id="lk">Lock</button></div>`; },
 };
+S.drivers = () => `<h2>Drivers</h2><div id="dr">Checking your hardware…</div>`;
+S.server = () => `<h2>Remote &amp; server</h2><p style="color:var(--ink2)">Off by default. Turn on only what you need.</p><div id="sv">…</div>`;
 const HOOKS = {
+  async drivers() {
+    const d = await api("drivers");
+    $("dr").innerHTML = `<div class="row"><div>Graphics<small>${esc(d.gpus.join(" · ") || "Unknown")}</small></div>
+      ${d.recommended ? (d.installed ? "<span>Driver installed ✓</span>" : `<button class="btn" id="drv">Install ${esc(d.recommended)}</button>`) : "<span>Works out of the box ✓</span>"}</div>
+      <div class="row"><div>Network<small>${esc(d.wifi.join(" · ") || "Unknown")}</small></div><span>Firmware included ✓</span></div>`;
+    if ($("drv")) $("drv").onclick = () => api("drivers/install", { pkg: d.recommended });
+  },
+  async server() {
+    const s = await api("services");
+    $("sv").innerHTML = Object.entries(s).map(([k, v]) => `<div class="row"><div>${esc(v.label)}<small>${k === "ssh" ? "Log in to this computer from another one" : "Manage this computer from a browser: https://this-computer:9090"}</small></div>
+      <input type="checkbox" data-svc="${k}" ${v.on ? "checked" : ""} ${v.installed ? "" : "disabled"}></div>`).join("");
+    document.querySelectorAll("[data-svc]").forEach((c) => (c.onchange = () => api("services", { name: c.dataset.svc, on: c.checked })));
+  },
   async disp() {
     const [ds, n] = await Promise.all([api("displays"), api("night")]);
     $("nl").checked = n.on; $("nl").onchange = (e) => api("night", { on: e.target.checked });

@@ -13,11 +13,11 @@ async function load() {
   $("nav").innerHTML = cats.map((c) => `<button data-c="${c}" class="${c === cat ? "on" : ""}">${c}</button>`).join("");
   render();
 }
-let flat = [], flatQ = "", flatT;
+let flat = [], snaps = [], flatQ = "", flatT;
 async function flathub(q) {
-  flatQ = q; if (q.length < 3) { flat = []; return render(); }
-  const r = await api("flathub?q=" + encodeURIComponent(q)).catch(() => []);
-  if (flatQ === q) { flat = r; render(); }
+  flatQ = q; if (q.length < 3) { flat = []; snaps = []; return render(); }
+  const [r, s] = await Promise.all([api("flathub?q=" + encodeURIComponent(q)).catch(() => []), api("snap?q=" + encodeURIComponent(q)).catch(() => [])]);
+  if (flatQ === q) { flat = r; snaps = s; render(); }
 }
 function render() {
   const q = $("q").value.toLowerCase();
@@ -26,9 +26,14 @@ function render() {
   $("page").innerHTML = `<div class="cards">${list.map((a) => `<div class="card"><h3>${esc(a.name)}</h3><p>${esc(a.desc)}</p>
     ${INST.has(a.pkg) ? `<button class="btn ghost" disabled>Installed</button>` : `<button class="btn" data-pkg="${esc(a.pkg)}">Install</button>`}</div>`).join("")}</div>` +
     (flat.length ? `<h3 style="margin:26px 0 12px">More apps from Flathub</h3><div class="cards">${flat.map((a) => `<div class="card"><h3>${esc(a.name)}</h3><p>${esc(a.desc)}</p>
-      <button class="btn" data-flat="${esc(a.id)}">Install</button></div>`).join("")}</div>` : (q.length > 2 ? `<p style="color:var(--ink3);margin-top:20px">Searching thousands more apps on Flathub…</p>` : ""));
+      <button class="btn" data-flat="${esc(a.id)}">Install</button></div>`).join("")}</div>` : "") +
+    (snaps.length ? `<h3 style="margin:26px 0 12px">From the Snap Store</h3><div class="cards">${snaps.map((a) => `<div class="card"><h3>${esc(a.name)}</h3><p>${esc(a.desc)}</p>
+      <button class="btn" data-snap="${esc(a.id)}">Install</button></div>`).join("")}</div>` : "") +
+    (flat.length || snaps.length ? "" : (q.length > 2 ? `<p style="color:var(--ink3);margin-top:20px">Searching thousands more apps on Flathub…</p>` : ""));
 }
 $("page").addEventListener("click", async (e) => {
+  const sn = e.target.closest("[data-snap]");
+  if (sn) { sn.textContent = "Installing…"; sn.disabled = true; await api("snap/install", { id: sn.dataset.snap }); return; }
   const b = e.target.closest("[data-flat]"); if (!b) return;
   b.textContent = "Installing…"; b.disabled = true; await api("flathub/install", { id: b.dataset.flat });
 });
