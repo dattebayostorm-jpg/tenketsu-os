@@ -23,12 +23,19 @@ mkdir -p config/package-lists config/hooks/normal config/includes.chroot config/
 # newer kernel + firmware for brand-new laptops (like Ubuntu's HWE): Debian bookworm-backports, pinned to kernel/firmware only
 echo "deb http://deb.debian.org/debian bookworm-backports main contrib non-free non-free-firmware" > config/archives/backports.list.chroot
 cp config/archives/backports.list.chroot config/archives/backports.list.binary
-cat > config/archives/backports.pref.chroot <<'EOF'
-Package: linux-image-* linux-headers-* linux-kbuild-* linux-base firmware-*
-Pin: release n=bookworm-backports
-Pin-Priority: 990
+cat > config/hooks/normal/0500-newer-kernel.hook.chroot <<'EOF'
+#!/bin/sh
+# swap Debian 12's kernel for the backports one (newer hardware support), letting apt pull its own dependencies
+set -e
+apt-get update
+apt-get install -y -t bookworm-backports linux-image-amd64
+NEW=$(ls /boot/vmlinuz-* | sort -V | tail -1 | sed 's|/boot/vmlinuz-||')
+for k in $(ls /boot/vmlinuz-* | sed 's|/boot/vmlinuz-||'); do
+  [ "$k" = "$NEW" ] || apt-get purge -y "linux-image-$k" || true
+done
+ls /boot
 EOF
-cp config/archives/backports.pref.chroot config/archives/backports.pref.binary
+chmod +x config/hooks/normal/0500-newer-kernel.hook.chroot
 cat > config/package-lists/tenketsu.list.chroot <<'EOF'
 live-boot live-config live-config-systemd user-setup sudo dbus-x11 policykit-1 libpam-systemd systemd-timesyncd
 xserver-xorg xserver-xorg-video-all xserver-xorg-input-all xinit x11-xserver-utils x11-utils
