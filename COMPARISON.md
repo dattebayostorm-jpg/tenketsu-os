@@ -36,7 +36,7 @@ Honest, feature by feature (2 Dec 2026). ✅ = has it · ➖ = partly / via add-
 | Screenshot + screen recorder | ✅ | ✅ | ✅ | ➖ | ➖ |
 | Matching phone launcher | ✅ Tenketsu Launcher | ❌ | ❌ | ❌ | ❌ |
 | Live kernel patching (no reboot) | ❌ | ➖ Livepatch | ❌ | ❌ | ✅ Ksplice |
-| Newest kernel for brand-new laptops | ❌ (Debian 12 kernel 6.1) | ✅ HWE | ✅ | ✅ | ➖ UEK |
+| Newer kernel for brand-new laptops | ✅ Linux 6.12 (tested boot) | ✅ HWE | ✅ | ✅ | ➖ UEK |
 | Rolling release | ➖ via Arch box + Flathub | ❌ | ✅ | ✅ | ❌ |
 | Paid enterprise support | ❌ | ✅ | ❌ | ❌ | ✅ |
 | Huge docs / community (Arch Wiki, Ask Ubuntu) | ❌ (new) | ✅ | ✅ | ✅ | ✅ |
@@ -45,7 +45,6 @@ Honest, feature by feature (2 Dec 2026). ✅ = has it · ➖ = partly / via add-
 **Where Tenketsu OS is ahead on features:** it's the only one with an AI assistant built in, its own search engine, Indian-language typing ready, and a matching phone launcher. It's also the only one that combines Ubuntu-style ease, Kali's tools, Arch's AUR and Oracle-style server tools in one system.
 
 **Where it's behind (the next jobs):**
-1. Newer kernel for brand-new laptops (bookworm-backports).
-2. Live kernel patching.
-3. Real-hardware testing, i.e. real people using it.
-4. Docs and a community.
+1. Live kernel patching.
+2. Real-hardware testing, i.e. real people using it.
+3. Docs and a community.
