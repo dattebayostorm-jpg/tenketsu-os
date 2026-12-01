@@ -6,6 +6,8 @@ on:
   push:
     branches: [main]
     paths: ["shell/**", "search/**", "os/**", "build.sh", ".github/workflows/build.yml"]
+permissions: {contents: write}
+env: {GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}"}
 jobs:
   index:
     runs-on: ubuntu-latest
@@ -19,8 +21,10 @@ jobs:
           python3 -c "import engine;db=engine.connect('index.db');db.execute('DELETE FROM frontier');db.commit();db.isolation_level=None;db.execute('VACUUM');db.execute('PRAGMA journal_mode=DELETE');print(engine.stats(db))"
           python3 -c "import engine;db=engine.connect('index.db');r=engine.search(db,'python programming',3);print([x['title'] for x in r['results']])"
           ls -lh index.db
-      - uses: actions/upload-artifact@v4
-        with: {name: search-index, path: search/index.db, retention-days: 1}
+      - name: Hand the index to the ISO jobs (via a cache release, not artifact storage)
+        run: |
+          gh release view build-cache -R "$R" >/dev/null 2>&1 || gh release create build-cache -R "$R" --prerelease -t "CI cache (not for users)" -n "Internal: starter search index for ISO builds."
+          gh release upload build-cache search/index.db -R "$R" --clobber
   iso:
     needs: index
     runs-on: ubuntu-latest
@@ -38,8 +42,8 @@ jobs:
           python3 -m py_compile shell/shelld.py search/*.py
           bash -n build.sh os/session/tenketsu-session os/session/tk-super shell/bin/tk-app shell/bin/tk-cmd
           xmllint --noout os/openbox/tenketsu-rc.xml 2>/dev/null || python3 -c "import xml.dom.minidom as m;m.parse('os/openbox/tenketsu-rc.xml')"
-      - uses: actions/download-artifact@v4
-        with: {name: search-index, path: search}
+      - name: Get the starter search index
+        run: gh release download build-cache -R "$R" -p index.db -D search --clobber
       - name: Build ISO (live-build in Debian 12)
         run: |
           sudo docker run --rm --privileged -e TK_VERSION=1.0 -v "$PWD":/src debian:bookworm bash -c \
@@ -68,25 +72,18 @@ jobs:
           combo i; sleep 12; shot 9-settings
           combo e; sleep 12; shot 10-files
           ls -lh shots
-      - uses: actions/upload-artifact@v4
-        with: {name: "screens-${{ matrix.edition }}", path: shots, retention-days: 3}
-      - uses: actions/upload-artifact@v4
-        with: {name: "tenketsu-os-${{ matrix.edition }}", path: out/*.iso, compression-level: 0, retention-days: 1}
-  release:
-    needs: iso
-    runs-on: ubuntu-latest
-    permissions: {contents: write}
-    steps:
-      - uses: actions/download-artifact@v4
-        with: {path: dl}
-      - name: Publish the tested ISOs as a (private-repo) preview release
-        env: {GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}"}
+      - name: Publish this edition to the preview release
+        if: success()
         run: |
+          gh release view v1.0-preview -R "$R" >/dev/null 2>&1 || gh release create v1.0-preview -R "$R" --prerelease -t "Tenketsu OS 1.0 preview"             -n "Built and boot-tested automatically in QEMU (boots, logs in, desktop, launcher, apps, Tenketsu Search). Write the ISO to a USB stick with Rufus or balenaEtcher, boot it, try it live, then Install Tenketsu OS."
           mkdir rel
-          cp dl/tenketsu-os-standard/*.iso rel/tenketsu-os-1.0.iso
-          cp dl/tenketsu-os-one/*.iso rel/tenketsu-os-1.0-with-tenketsu-one.iso
-          cp dl/screens-standard/5-launcher.png rel/screenshot-launcher.png; cp dl/screens-standard/2-desktop-160s.png rel/screenshot-desktop.png
-          cd rel && for f in *.iso; do sha256sum "$f" | sed 's/  / /' > "$f.sha256"; done; ls -lh
-          gh release delete v1.0-preview -R "$R" -y --cleanup-tag || true
-          gh release create v1.0-preview -R "$R" --prerelease --target "$GITHUB_SHA" -t "Tenketsu OS 1.0 preview" \
-            -n "Built and boot-tested automatically (QEMU: boots, logs in, Tenketsu Shell desktop, launcher, apps). Write the ISO to a USB stick with Rufus or balenaEtcher, boot from it, try it live, then 'Install Tenketsu OS'." *
+          if [ "${{ matrix.edition }}" = standard ]; then N=tenketsu-os-1.0.iso; else N=tenketsu-os-1.0-with-tenketsu-one.iso; fi
+          mv out/*.iso "rel/$N"; (cd rel && sha256sum "$N" | sed 's/  / /' > "$N.sha256")
+          for f in shots/*.png; do cp "$f" "rel/${{ matrix.edition }}-$(basename "$f")"; done
+          gh release upload v1.0-preview rel/* -R "$R" --clobber
+      - name: Keep the screenshots even if a step failed
+        if: failure()
+        run: |
+          gh release view build-cache -R "$R" >/dev/null 2>&1 || gh release create build-cache -R "$R" --prerelease -t "CI cache (not for users)" -n "Internal."
+          for f in shots/*.png shots/serial.log; do [ -f "$f" ] && cp "$f" "fail-${{ matrix.edition }}-$(basename "$f")"; done
+          ls fail-* >/dev/null 2>&1 && gh release upload build-cache fail-* -R "$R" --clobber || true
