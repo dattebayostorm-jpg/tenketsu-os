@@ -169,7 +169,7 @@ chmod +x config/hooks/normal/9000-tenketsu.hook.chroot
 
 # boot menu title
 mkdir -p config/bootloaders
-for b in grub-pc grub-efi isolinux syslinux; do
+for b in grub-pc grub-efi isolinux syslinux syslinux_common; do
   [ -d /usr/share/live/build/bootloaders/$b ] && cp -r /usr/share/live/build/bootloaders/$b config/bootloaders/ || true
 done
 { grep -rl "Debian" config/bootloaders 2>/dev/null || true; } | xargs -r sed -i 's/Debian GNU\/Linux/Tenketsu OS/g; s/Live system/Tenketsu OS/g' || true
