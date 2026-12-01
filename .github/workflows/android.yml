@@ -25,7 +25,7 @@ jobs:
         working-directory: .
         run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android/sdk/ndk /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost; df -h /
       - uses: actions/upload-artifact@v4
-        with: {name: TenketsuLauncher-apk, path: out/*.apk}
+        with: {name: TenketsuLauncher-apk, path: out/*.apk, retention-days: 7}
       - name: Enable KVM
         working-directory: .
         run: |

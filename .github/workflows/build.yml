@@ -20,7 +20,7 @@ jobs:
           python3 -c "import engine;db=engine.connect('index.db');r=engine.search(db,'python programming',3);print([x['title'] for x in r['results']])"
           ls -lh index.db
       - uses: actions/upload-artifact@v4
-        with: {name: search-index, path: search/index.db}
+        with: {name: search-index, path: search/index.db, retention-days: 1}
   iso:
     needs: index
     runs-on: ubuntu-latest
@@ -69,9 +69,9 @@ jobs:
           combo e; sleep 12; shot 10-files
           ls -lh shots
       - uses: actions/upload-artifact@v4
-        with: {name: "screens-${{ matrix.edition }}", path: shots}
+        with: {name: "screens-${{ matrix.edition }}", path: shots, retention-days: 3}
       - uses: actions/upload-artifact@v4
-        with: {name: "tenketsu-os-${{ matrix.edition }}", path: out/*.iso, compression-level: 0}
+        with: {name: "tenketsu-os-${{ matrix.edition }}", path: out/*.iso, compression-level: 0, retention-days: 1}
   release:
     needs: iso
     runs-on: ubuntu-latest
