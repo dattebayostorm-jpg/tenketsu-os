@@ -13,7 +13,7 @@ main{flex:1;display:flex;flex-direction:column;min-width:0;overflow:auto}
 .f:hover,.f:focus{background:var(--s2);outline:0}.f .s,.f .d{color:var(--ink3);font-size:12.5px;text-align:right}.f .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .files.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px}.files.grid .f{display:flex;flex-direction:column;align-items:center;padding:12px 6px;text-align:center}
 .files.grid .ic{font-size:40px}.files.grid .s,.files.grid .d{display:none}.files.grid .n{white-space:normal;font-size:12.5px;max-height:2.8em;word-break:break-word}
-.empty{color:var(--ink3);padding:30px}.foot{margin-top:auto;padding:8px 16px;color:var(--ink3);font-size:12px;border-top:1px solid var(--line)}
+.empty{color:var(--ink3);padding:30px;grid-column:1/-1}.foot{margin-top:auto;padding:8px 16px;color:var(--ink3);font-size:12px;border-top:1px solid var(--line)}
 .ctx{position:fixed;background:var(--s2);border:1px solid var(--line);border-radius:10px;padding:4px;display:flex;flex-direction:column;min-width:160px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
 .ctx button{text-align:left;padding:7px 12px;border-radius:7px}.ctx button:hover{background:var(--acc);color:#041014}
 .hidden{display:none!important}

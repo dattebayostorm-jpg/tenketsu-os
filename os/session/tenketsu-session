@@ -6,6 +6,7 @@ mkdir -p "$HOME/.config/openbox" "$HOME/.config/tenketsu"
 [ -f "$HOME/.config/openbox/rc.xml" ] || cp /etc/xdg/openbox/tenketsu-rc.xml "$HOME/.config/openbox/rc.xml"
 xsetroot -solid "#07070a" 2>/dev/null
 xset s off -dpms 2>/dev/null
+xdg-user-dirs-update 2>/dev/null
 python3 /opt/tenketsu/shell/shelld.py >"$HOME/.config/tenketsu/shell.log" 2>&1 &
 # our own search engine (read-only index shipped in the OS; grows if the user runs the crawler)
 python3 /opt/tenketsu/search/server.py --db /opt/tenketsu/search/index.db >"$HOME/.config/tenketsu/search.log" 2>&1 &
