@@ -311,7 +311,7 @@ def sysinfo():
         pass
     return {"cpu": c, "mem": mp, "mem_total": mt, "disk": round(100 * du.used / du.total), "disk_free": round(du.free / 1e9, 1),
             "battery": battery(), "host": socket.gethostname(), "user": os.environ.get("USER", ""),
-            "os": osr.get("PRETTY_NAME", "Tenketsu OS"), "kernel": os.uname().release, "uptime": int(float(open("/proc/uptime").read().split()[0])),
+            "os": osr.get("PRETTY_NAME", "Tenketsu OS"), "kernel": os.uname().release.split("+")[0].split("-")[0], "uptime": int(float(open("/proc/uptime").read().split()[0])),
             "cpu_model": (run("grep -m1 'model name' /proc/cpuinfo").split(":", 1) + [""])[1].strip()}
 
 

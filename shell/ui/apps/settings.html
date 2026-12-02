@@ -226,7 +226,14 @@ async function show(k) {
     $("ab").innerHTML = [["System", s.os], ["Computer", s.host], ["Processor", s.cpu_model], ["Memory", s.mem_total + " GB"], ["Kernel", s.kernel],
       ["Up for", Math.floor(up / 3600) + " h " + Math.floor((up % 3600) / 60) + " min"], ["Desktop", "Tenketsu Shell 1.0"]]
       .map(([a, b]) => `<div class="row"><div>${a}</div><div style="color:var(--ink2)">${esc(b)}</div></div>`).join("") +
-      `<p style="color:var(--ink3);margin-top:20px">Tenketsu OS is made by Tenketsu Systems. Built on Debian GNU/Linux.</p>`;
+      `<p style="color:var(--ink3);margin-top:20px">Tenketsu OS 1.0 Genesis · made by Tenketsu Systems.</p>
+      <details style="margin-top:14px;color:var(--ink3);font-size:13px"><summary style="cursor:pointer">Legal &amp; credits</summary>
+      <p>Tenketsu OS includes free and open-source software. Their licences require us to credit them and let you get their source code:</p>
+      <ul style="line-height:1.8">
+        <li>Linux kernel (GPL-2.0) · kernel.org</li><li>Debian base system (various free licences) · debian.org</li>
+        <li>Chromium (BSD) · LibreOffice, used for Tenketsu Office (MPL-2.0) · Openbox (GPL-2.0)</li>
+        <li>Calamares installer (GPL-3.0) · Flatpak, Distrobox, Podman · and many more, listed in /usr/share/doc</li></ul>
+      <p>Tenketsu Shell, Tenketsu Search, Tenketsu One and Tenketsu's apps, icons, sounds and artwork are © Tenketsu Systems.</p></details>`;
   }
 }
 $("nav").onclick = (e) => { const b = e.target.closest("button"); if (b) show(b.dataset.s); };

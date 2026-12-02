@@ -212,6 +212,21 @@ GRUB_GFXMODE=1920x1080,1366x768,auto
 GRUB_TIMEOUT=3
 GRUB_CMDLINE_LINUX_DEFAULT="quiet splash"
 EOM
+# only Tenketsu's name where people look (credits live in Settings → About → Legal)
+printf 'Tenketsu OS
+' > /etc/issue.net
+printf '
+Welcome to Tenketsu OS. Press Super for apps; type "help" in Help for guides.
+
+' > /etc/motd
+cat > /etc/lsb-release <<'EOM'
+DISTRIB_ID=Tenketsu
+DISTRIB_RELEASE=1.0
+DISTRIB_CODENAME=genesis
+DISTRIB_DESCRIPTION="Tenketsu OS 1.0 Genesis"
+EOM
+[ -d /etc/calamares/branding/debian ] && sed -i 's/Debian GNU\/Linux/Tenketsu OS/g; s/Debian/Tenketsu OS/g' /etc/calamares/branding/debian/branding.desc || true
+for f in /usr/share/applications/install-debian.desktop /etc/xdg/autostart/*.desktop; do [ -f "$f" ] && sed -i 's/Debian/Tenketsu OS/g' "$f" || true; done
 # default terminal + default session
 update-alternatives --set x-terminal-emulator /usr/bin/xfce4-terminal.wrapper 2>/dev/null || true
 update-alternatives --install /usr/share/xsessions/default.desktop default.desktop /usr/share/xsessions/tenketsu.desktop 90 || true
