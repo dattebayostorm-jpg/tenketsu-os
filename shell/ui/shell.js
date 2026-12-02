@@ -226,6 +226,10 @@ async function loadConf() {
   CONF = await get("conf");
   document.documentElement.dataset.theme = CONF.theme;
   $("wall").dataset.w = CONF.wallpaper;
+  $("wall").style.backgroundImage = CONF.wallpaper === "image" && CONF.wallpaper_file ? `url("/wall?p=${encodeURIComponent(CONF.wallpaper_file)}")` : "";
+  const a = CONF.a11y || {};
+  document.documentElement.classList.toggle("bigtext", !!a.bigtext);
+  document.documentElement.classList.toggle("contrast", !!a.contrast);
   tick(); renderDock();
 }
 

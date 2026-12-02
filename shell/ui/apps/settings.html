@@ -5,6 +5,8 @@
   <button data-s="look" class="on">🎨 Appearance</button><button data-s="dock">▭ Dock</button><button data-s="net">📶 Network</button>
   <button data-s="sound">🔊 Sound &amp; brightness</button><button data-s="disp">🖥 Displays</button><button data-s="devices">🎧 Bluetooth &amp; printers</button>
   <button data-s="lang">⌨ Language &amp; keyboard</button><button data-s="time">🕒 Date &amp; time</button><button data-s="updates">⬆ Updates</button>
+  <button data-s="power">🔋 Power &amp; battery</button><button data-s="access">♿ Accessibility</button><button data-s="users">👥 Users</button>
+  <button data-s="defaults">⭐ Default apps</button><button data-s="backup">🛟 Backups &amp; phone</button>
   <button data-s="drivers">🧩 Drivers</button><button data-s="server">🌐 Remote &amp; server</button>
   <button data-s="security">🔒 Privacy &amp; security</button><button data-s="one">✦ Tenketsu One</button><button data-s="about">ⓘ About</button>
 </nav></aside>
@@ -19,7 +21,8 @@ const S = {
     return `<h2>Appearance</h2>
     <div class="row"><div>Accent colour<small>Used across the desktop and apps</small></div><div class="sw">${Object.entries(THEMES).map(([k, v]) =>
       `<button data-theme="${k}" class="${C.theme === k ? "on" : ""}" style="background:${v}" title="${k}"></button>`).join("")}</div></div>
-    <div class="row"><div>Wallpaper</div><select class="in" id="wp"><option value="aurora">Aurora (animated)</option><option value="mono">Plain dark</option></select></div>
+    <div class="row"><div>Wallpaper</div><select class="in" id="wp"><option value="aurora">Aurora (animated)</option><option value="mono">Plain dark</option><option value="image">Picture</option></select></div>
+    <div id="walls" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin-top:10px"></div>
     <div class="row"><div>Your name<small>Shown in the greeting</small></div><input class="in" id="nm" value="${esc(C.name)}" maxlength="30"></div>
     <div class="row"><div>24-hour clock</div><input type="checkbox" id="c24" ${C.clock24 ? "checked" : ""}></div>`;
   },
@@ -51,6 +54,60 @@ const S = {
     <div class="row"><div>Lock screen now<small>Shortcut: Super + L</small></div><button class="btn ghost" id="lk">Lock</button></div>`; },
 };
 S.drivers = () => `<h2>Drivers</h2><div id="dr">Checking your hardware…</div>`;
+S.power = () => `<h2>Power &amp; battery</h2><div id="pw2">…</div>`;
+S.access = () => `<h2>Accessibility</h2><div id="ax">…</div>`;
+S.users = () => `<h2>Users</h2><div id="us">…</div><h3 style="margin-top:26px">Add a person</h3>
+  <div class="row"><input class="in" id="uf" placeholder="Full name" style="flex:1"><input class="in" id="un" placeholder="username (lowercase)" style="flex:1"></div>
+  <div class="row"><label><input type="checkbox" id="ua"> Administrator (can install apps and change settings)</label><button class="btn" id="uadd">Add</button></div>`;
+S.defaults = () => `<h2>Default apps</h2><div id="df">…</div>`;
+S.backup = () => `<h2>Backups &amp; phone</h2>
+  <div class="row"><div>Backup now<small>Saves a snapshot of the system. If an update breaks something, you can go back.</small></div><button class="btn" id="bk">Make a backup</button></div>
+  <div class="row"><div>Restore or schedule backups<small>Opens Timeshift</small></div><button class="btn ghost" id="bko">Open</button></div>
+  <div class="row"><div>Phone link<small>Send files, share clipboard and see phone notifications on this computer (Android: install KDE Connect from the Play Store)</small></div><button class="btn ghost" id="ph">…</button></div>`;
+Object.assign(HOOKS_EXTRA = {}, {
+  async power() {
+    const p = await api("powerinfo"), b = p.battery;
+    const names = { "power-saver": "Battery saver", balanced: "Balanced", performance: "Performance" };
+    $("pw2").innerHTML = `${b ? `<div class="row"><div>Battery<small>${b.charging ? "Charging" : "On battery"}</small></div><b>${b.pct}%</b></div>` : ""}
+      <div class="row"><div>Power mode<small>Battery saver makes the battery last longer</small></div><select class="in" id="pm">${(p.profiles.length ? p.profiles : ["balanced"]).map((x) => `<option value="${esc(x)}" ${x === p.profile ? "selected" : ""}>${esc(names[x] || x)}</option>`).join("")}</select></div>
+      <div class="row"><div>When I close the lid</div><select class="in" id="lid">${[["suspend", "Sleep"], ["lock", "Lock the screen"], ["poweroff", "Shut down"], ["ignore", "Do nothing"]].map(([v, n]) => `<option value="${v}" ${v === p.lid ? "selected" : ""}>${n}</option>`).join("")}</select></div>`;
+    $("pm").onchange = (e) => api("powerinfo", { profile: e.target.value });
+    $("lid").onchange = (e) => api("powerinfo", { lid: e.target.value });
+  },
+  async access() {
+    const a = await api("a11y");
+    const opts = [["bigtext", "Large text", "Makes text bigger everywhere"], ["contrast", "High contrast", "Black and white, easier to read"],
+      ["magnifier", "Screen magnifier", "A zoom window that follows your mouse"], ["reader", "Screen reader", "Reads the screen out loud (Orca)"],
+      ["keyboard", "On-screen keyboard", "Type with the mouse or a touch screen"]];
+    $("ax").innerHTML = opts.map(([k, n, d]) => `<div class="row"><div>${n}<small>${d}</small></div><input type="checkbox" data-ax="${k}" ${a[k] ? "checked" : ""}></div>`).join("");
+    document.querySelectorAll("[data-ax]").forEach((c) => (c.onchange = async () => {
+      await api("a11y", { opt: c.dataset.ax, on: c.checked });
+      if (["bigtext", "contrast"].includes(c.dataset.ax)) document.documentElement.classList.toggle(c.dataset.ax, c.checked);
+    }));
+  },
+  async users() {
+    const u = await api("users");
+    $("us").innerHTML = u.map((x) => `<div class="row"><div>${esc(x.full || x.name)}${x.me ? " (you)" : ""}<small>${esc(x.name)} · ${x.admin ? "Administrator" : "Standard user"}</small></div></div>`).join("");
+    $("uadd").onclick = async () => {
+      const r = await api("users", { name: $("un").value.trim(), full: $("uf").value.trim(), admin: $("ua").checked });
+      $("uadd").textContent = r.ok ? "Set the password in the window…" : "Username: lowercase letters/numbers only";
+    };
+  },
+  async defaults() {
+    const d = await api("defaults");
+    const names = { browser: "Web browser", files: "Files", music: "Music", video: "Video", images: "Photos", pdf: "PDF documents", text: "Text files" };
+    $("df").innerHTML = Object.entries(d).map(([k, v]) => `<div class="row"><div>${names[k] || k}</div><select class="in" data-def="${k}">
+      ${v.options.length ? v.options.map((o) => `<option value="${esc(o.id)}" ${o.id === v.current ? "selected" : ""}>${esc(o.name)}</option>`).join("") : `<option>${esc(v.current || "None")}</option>`}</select></div>`).join("");
+    document.querySelectorAll("[data-def]").forEach((s) => (s.onchange = () => api("defaults", { kind: s.dataset.def, app: s.value })));
+  },
+  async backup() {
+    $("bk").onclick = () => { api("backups", { action: "snapshot" }); $("bk").textContent = "Backing up… (see window)"; };
+    $("bko").onclick = () => api("backups", { action: "open" });
+    const p = await api("phonelink");
+    $("ph").textContent = p.installed ? "Open" : "Set up";
+    $("ph").onclick = () => p.installed ? api("device", { what: "phone" }) : api("phonelink", { install: true });
+  },
+});
 S.server = () => `<h2>Remote &amp; server</h2><p style="color:var(--ink2)">Off by default. Turn on only what you need.</p><div id="sv">…</div>`;
 const HOOKS = {
   async drivers() {
@@ -108,6 +165,11 @@ async function show(k) {
     $("wp").value = C.wallpaper;
     document.querySelectorAll("[data-theme]").forEach((b) => (b.onclick = async () => { await save({ theme: b.dataset.theme }); show("look"); }));
     $("wp").onchange = (e) => save({ wallpaper: e.target.value });
+    api("wallpapers").then((ws) => {
+      $("walls").innerHTML = ws.map((f) => `<button data-wall="${esc(f)}" style="border-radius:10px;overflow:hidden;border:2px solid ${f === C.wallpaper_file ? "var(--acc)" : "transparent"};padding:0">
+        <img src="/wall?p=${encodeURIComponent(f)}" style="width:100%;height:70px;object-fit:cover;display:block" loading="lazy"></button>`).join("");
+      document.querySelectorAll("[data-wall]").forEach((b) => (b.onclick = async () => { await save({ wallpaper: "image", wallpaper_file: b.dataset.wall }); show("look"); }));
+    });
     $("nm").onchange = (e) => save({ name: e.target.value.trim() });
     $("c24").onchange = (e) => save({ clock24: e.target.checked });
   }
@@ -134,7 +196,7 @@ async function show(k) {
     $("onest").innerHTML = o.up ? "<p>✅ Running.</p>" : `<p>${o.installed ? "Installed, not running." : "Not installed yet."}</p><button class="btn" id="oi">${o.installed ? "Start" : "Install Tenketsu One"}</button>`;
     if (!o.up) $("oi").onclick = () => o.installed ? api("launch", { id: "tenketsu-one" }) : api("one/install");
   }
-  if (HOOKS[k]) await HOOKS[k]();
+  if (HOOKS[k]) await HOOKS[k](); else if (HOOKS_EXTRA[k]) await HOOKS_EXTRA[k]();
   if (k === "about") {
     const s = await api("sys"), up = s.uptime;
     $("ab").innerHTML = [["System", s.os], ["Computer", s.host], ["Processor", s.cpu_model], ["Memory", s.mem_total + " GB"], ["Kernel", s.kernel],

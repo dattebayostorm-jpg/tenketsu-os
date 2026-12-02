@@ -29,7 +29,7 @@ TOKEN = secrets.token_hex(16)
 PORT = int(os.environ.get("TK_SHELL_PORT", "18700"))
 DEFAULTS = {"theme": "cyan", "wallpaper": "aurora", "name": "", "dock": ["tenketsu-one", "tk-search", "tk-files",
             "org.gnome.Terminal", "xfce4-terminal", "chromium", "firefox-esr", "tk-settings", "tk-store"],
-            "search_url": "http://127.0.0.1:18790/", "clock24": False, "setup_done": False}
+            "search_url": "http://127.0.0.1:18790/", "clock24": False, "setup_done": False, "wallpaper_file": "", "a11y": {}}
 
 
 def run(cmd, timeout=6):
@@ -614,6 +614,134 @@ def snap_install(name):
     return True
 
 
+# ---------------- power & battery ----------------
+LID = "/etc/systemd/logind.conf.d/tenketsu-lid.conf"
+
+
+def power_info(profile=None, lid=None):
+    if profile in ("power-saver", "balanced", "performance"):
+        run(["powerprofilesctl", "set", profile])
+    if lid in ("suspend", "lock", "ignore", "poweroff"):
+        conf = f"[Login]\nHandleLidSwitch={lid}\nHandleLidSwitchExternalPower={lid}\n"
+        run(["pkexec", "sh", "-c", f"mkdir -p /etc/systemd/logind.conf.d && printf '%s' '{conf}' > {LID} && systemctl kill -s HUP systemd-logind"], 60)
+    cur_lid = "suspend"
+    try:
+        m = re.search(r"HandleLidSwitch=(\w+)", open(LID).read())
+        cur_lid = m.group(1) if m else cur_lid
+    except OSError:
+        pass
+    profiles = [l.strip(" *:") for l in run("powerprofilesctl list").splitlines() if l.strip().endswith(":")]
+    return {"battery": battery(), "profile": run("powerprofilesctl get"), "profiles": profiles, "lid": cur_lid}
+
+
+# ---------------- sound devices ----------------
+def sound_devices(sink=None, source=None):
+    if sink and re.fullmatch(r"[\w.\-:]+", sink):
+        run(["pactl", "set-default-sink", sink])
+    if source and re.fullmatch(r"[\w.\-:]+", source):
+        run(["pactl", "set-default-source", source])
+
+    def parse(kind):
+        out, cur = [], {}
+        for line in run(["pactl", "list", kind]).splitlines():
+            line = line.strip()
+            if line.startswith("Name:"):
+                cur = {"name": line[5:].strip()}
+                out.append(cur)
+            elif line.startswith("Description:") and cur:
+                cur["label"] = line[12:].strip()
+        return [d for d in out if ".monitor" not in d["name"]]
+    return {"outputs": parse("sinks"), "inputs": parse("sources"),
+            "out": run("pactl get-default-sink"), "in": run("pactl get-default-source")}
+
+
+# ---------------- accessibility ----------------
+def a11y(opt=None, on=None):
+    c = load_conf()
+    a = c.get("a11y", {}) if isinstance(c.get("a11y"), dict) else {}
+    if opt in ("bigtext", "contrast", "reader", "magnifier", "keyboard") and on is not None:
+        a[opt] = bool(on)
+        c["a11y"] = a
+        save_conf(c)
+        if opt == "reader":
+            run("pkill -x orca") if not on else subprocess.Popen(["orca", "--replace"], start_new_session=True)
+        if opt == "magnifier":
+            run("pkill -x magnus") if not on else subprocess.Popen(["magnus"], start_new_session=True)
+        if opt == "keyboard":
+            run("pkill -x onboard") if not on else subprocess.Popen(["onboard"], start_new_session=True)
+        if opt == "bigtext":
+            run("gsettings set org.gnome.desktop.interface text-scaling-factor " + ("1.25" if on else "1.0"))
+        push_event("conf")
+    return a
+
+
+# ---------------- users ----------------
+def users():
+    out = []
+    for line in open("/etc/passwd"):
+        p = line.split(":")
+        if len(p) > 6 and 1000 <= int(p[2]) < 60000:
+            admin = p[0] in run(["getent", "group", "sudo"])
+            out.append({"name": p[0], "full": p[4].split(",")[0], "admin": admin, "me": p[0] == os.environ.get("USER")})
+    return out
+
+
+def user_add(name, full, admin):
+    if not re.fullmatch(r"[a-z][a-z0-9_-]{1,30}", name or ""):
+        return False
+    full = re.sub(r"[^\w .'-]", "", full or "")[:60]
+    extra = " && usermod -aG sudo,netdev,bluetooth,lpadmin,plugdev,audio,video " + name if admin else " && usermod -aG netdev,bluetooth,plugdev,audio,video " + name
+    in_terminal(f"pkexec sh -c 'adduser --gecos \"{full}\" {name}{extra}'", "Add user " + name)
+    return True
+
+
+# ---------------- default apps ----------------
+DEFAULT_KINDS = {"browser": ["x-scheme-handler/http", "x-scheme-handler/https", "text/html"], "files": ["inode/directory"],
+                 "music": ["audio/mpeg", "audio/flac", "audio/ogg"], "video": ["video/mp4", "video/x-matroska", "video/webm"],
+                 "images": ["image/png", "image/jpeg"], "pdf": ["application/pdf"], "text": ["text/plain"]}
+
+
+def default_apps(kind=None, app=None):
+    if kind in DEFAULT_KINDS and app and re.fullmatch(r"[\w.\-]+\.desktop", app):
+        for m in DEFAULT_KINDS[kind]:
+            run(["xdg-mime", "default", app, m])
+    out = {}
+    for k, mimes in DEFAULT_KINDS.items():
+        cur = run(["xdg-mime", "query", "default", mimes[0]])
+        cands = sorted({a["id"] + ".desktop" for a in apps() if a.get("file") and
+                        mimes[0].split("/")[0] in open(a["file"], encoding="utf-8", errors="ignore").read()})
+        out[k] = {"current": cur, "options": [{"id": c, "name": next((a["name"] for a in apps() if a["id"] + ".desktop" == c), c)} for c in cands]}
+    return out
+
+
+# ---------------- wallpapers ----------------
+WALL_DIRS = ["/usr/share/backgrounds", "/usr/share/wallpapers", os.path.join(HOME, "Pictures")]
+
+
+def wallpapers():
+    out = []
+    for d in WALL_DIRS:
+        for f in glob.glob(os.path.join(d, "**", "*.*"), recursive=True)[:200]:
+            if f.lower().endswith((".jpg", ".jpeg", ".png", ".webp")) and os.path.getsize(f) > 20000:
+                out.append(f)
+    return out[:80]
+
+
+# ---------------- backups ----------------
+def backups(action=None):
+    if action == "snapshot":
+        in_terminal("pkexec timeshift --create --comments 'Made from Tenketsu Settings' --scripted", "Making a backup")
+    elif action == "open":
+        subprocess.Popen(["pkexec", "timeshift-launcher"] if have("timeshift-launcher") else ["timeshift-gtk"], start_new_session=True)
+    return {"available": have("timeshift")}
+
+
+def phone_link(install=False):
+    if install:
+        in_terminal("pkexec apt-get install -y kdeconnect && kdeconnect-app &", "Installing Phone Link")
+    return {"installed": have("kdeconnect-app")}
+
+
 def power(op):
     cmds = {"lock": "light-locker-command -l || loginctl lock-session || xdg-screensaver lock", "logout": "openbox --exit",
             "suspend": "systemctl suspend", "reboot": "systemctl reboot", "shutdown": "systemctl poweroff"}
@@ -713,6 +841,11 @@ class H(BaseHTTPRequestHandler):
     def do_GET(self):
         u = urlparse(self.path)
         q = {k: v[0] for k, v in parse_qs(u.query).items()}
+        if u.path == "/wall":
+            f = os.path.realpath(q.get("p", ""))
+            if any(f.startswith(os.path.realpath(d)) for d in WALL_DIRS) and os.path.isfile(f):
+                return self.reply(None, ctype=mimetypes.guess_type(f)[0] or "image/jpeg", raw=open(f, "rb").read())
+            return self.reply({}, 404)
         if u.path == "/icon":
             f = q.get("p", "")
             if any(f.startswith(d) for d in ICON_DIRS) and os.path.isfile(f) and ".." not in f:
@@ -808,6 +941,24 @@ class H(BaseHTTPRequestHandler):
             return self.reply(flathub_search(q.get("q") or b.get("q", "")))
         if ep == "flathub/install":
             return self.reply({"ok": flathub_install(b.get("id", ""))})
+        if ep == "powerinfo":
+            return self.reply(power_info(b.get("profile"), b.get("lid")) if b else power_info())
+        if ep == "sounddev":
+            return self.reply(sound_devices(b.get("sink"), b.get("source")) if b else sound_devices())
+        if ep == "a11y":
+            return self.reply(a11y(b.get("opt"), b.get("on")) if b else a11y())
+        if ep == "users":
+            if b:
+                return self.reply({"ok": user_add(b.get("name"), b.get("full"), bool(b.get("admin")))})
+            return self.reply(users())
+        if ep == "defaults":
+            return self.reply(default_apps(b.get("kind"), b.get("app")) if b else default_apps())
+        if ep == "wallpapers":
+            return self.reply(wallpapers())
+        if ep == "backups":
+            return self.reply(backups(b.get("action") if b else None))
+        if ep == "phonelink":
+            return self.reply(phone_link(bool(b.get("install")) if b else False))
         if ep == "drivers":
             return self.reply(drivers())
         if ep == "drivers/install":
@@ -832,7 +983,8 @@ class H(BaseHTTPRequestHandler):
             return self.reply({"ok": snap_install(b.get("id", ""))})
         if ep == "device":
             tool = {"bluetooth": "blueman-manager", "printers": "system-config-printer", "displays": "arandr",
-                    "screenshot": "xfce4-screenshooter", "recorder": "simplescreenrecorder"}.get(b.get("what"))
+                    "screenshot": "xfce4-screenshooter", "recorder": "simplescreenrecorder",
+                    "phone": "kdeconnect-app", "disks": "gnome-disks"}.get(b.get("what"))
             if tool and have(tool):
                 subprocess.Popen([tool], start_new_session=True)
             return self.reply({"ok": bool(tool and have(tool))})

@@ -8,4 +8,9 @@ function api(p, body) {
   if (body) { o.method = "POST"; o.body = JSON.stringify(body); }
   return fetch("/api/" + p, o).then((r) => r.json());
 }
-api("conf").then((c) => (document.documentElement.dataset.theme = c.theme)).catch(() => {});
+api("conf").then((c) => {
+  document.documentElement.dataset.theme = c.theme;
+  const a = c.a11y || {};
+  document.documentElement.classList.toggle("bigtext", !!a.bigtext);
+  document.documentElement.classList.toggle("contrast", !!a.contrast);
+}).catch(() => {});

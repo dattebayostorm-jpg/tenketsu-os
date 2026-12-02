@@ -1,0 +1,20 @@
+# Tenketsu OS boot animation: logo gently breathing, three dots running underneath
+Window.SetBackgroundTopColor(0.027, 0.027, 0.039);
+Window.SetBackgroundBottomColor(0.03, 0.08, 0.10);
+logo.image = Image("logo.png");
+logo.sprite = Sprite(logo.image);
+cx = Window.GetWidth() / 2; cy = Window.GetHeight() / 2;
+logo.sprite.SetX(cx - logo.image.GetWidth() / 2);
+logo.sprite.SetY(cy - logo.image.GetHeight() / 2 - 40);
+dot = Image("dot.png");
+for (i = 0; i < 3; i++) { d[i] = Sprite(dot); d[i].SetY(cy + 90); d[i].SetX(cx - 40 + i * 32); }
+t = 0;
+fun refresh() {
+  t++;
+  logo.sprite.SetOpacity(0.75 + 0.25 * Math.Sin(t / 18));
+  for (i = 0; i < 3; i++) { d[i].SetOpacity(0.25 + 0.75 * Math.Abs(Math.Sin(t / 12 - i * 0.7))); }
+}
+Plymouth.SetRefreshFunction(refresh);
+msg = Sprite();
+fun show_message(text) { msg.SetImage(Image.Text(text, 0.7, 0.7, 0.75)); msg.SetX(cx - msg.GetImage().GetWidth() / 2); msg.SetY(cy + 140); }
+Plymouth.SetMessageFunction(show_message);

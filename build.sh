@@ -16,7 +16,7 @@ lb config \
   --debian-installer none --binary-images iso-hybrid --bootloaders "grub-efi syslinux" \
   --iso-application "Tenketsu OS" --iso-publisher "Tenketsu Systems" --iso-volume "TENKETSU_OS" \
   --image-name "tenketsu-os-${VERSION}-${EDITION}" --memtest none --apt-recommends false \
-  --bootappend-live "boot=live components username=tenketsu user-default-groups=audio,cdrom,dip,floppy,video,plugdev,netdev,bluetooth,lpadmin,scanner,wireshark,sudo console=tty0 console=ttyS0,115200 hostname=tenketsu locales=en_IN.UTF-8 keyboard-layouts=us timezone=Asia/Kolkata" \
+  --bootappend-live "boot=live components quiet splash plymouth.ignore-serial-consoles username=tenketsu user-default-groups=audio,cdrom,dip,floppy,video,plugdev,netdev,bluetooth,lpadmin,scanner,wireshark,sudo console=tty0 console=ttyS0,115200 hostname=tenketsu locales=en_IN.UTF-8 keyboard-layouts=us timezone=Asia/Kolkata" \
   --cache-packages true
 
 mkdir -p config/package-lists config/hooks/normal config/includes.chroot config/archives
@@ -65,6 +65,10 @@ snapd nvidia-detect pciutils usbutils
 distrobox podman uidmap slirp4netns fuse-overlayfs
 cockpit openssh-server apparmor apparmor-profiles apparmor-utils auditd lvm2 cryptsetup
 nmap wireshark-qt
+power-profiles-daemon
+timeshift gnome-disk-utility vlc
+orca magnus onboard accountsservice
+xdg-desktop-portal-gtk
 EOF
 
 INC=config/includes.chroot
@@ -83,6 +87,9 @@ cp "$SRC/os/openbox/tenketsu-rc.xml" $INC/etc/xdg/openbox/tenketsu-rc.xml
 cp -r "$SRC/os/theme/openbox-3" $INC/usr/share/themes/Tenketsu/
 cp "$SRC"/shell/apps/*.desktop $INC/usr/share/applications/
 mkdir -p $INC/usr/share/icons/hicolor/scalable/apps && cp "$SRC"/shell/ui/icons/*.svg $INC/usr/share/icons/hicolor/scalable/apps/
+mkdir -p $INC/usr/share/backgrounds/tenketsu $INC/usr/share/plymouth/themes
+cp "$SRC"/os/theme/wallpapers/*.jpg $INC/usr/share/backgrounds/tenketsu/
+cp -r "$SRC/os/theme/plymouth/tenketsu" $INC/usr/share/plymouth/themes/
 
 cat > $INC/etc/lightdm/lightdm.conf.d/50-tenketsu.conf <<'EOF'
 [Seat:*]
@@ -94,7 +101,8 @@ greeter-session=lightdm-gtk-greeter
 EOF
 mkdir -p $INC/etc/lightdm && cat > $INC/etc/lightdm/lightdm-gtk-greeter.conf <<'EOF'
 [greeter]
-background=#07070a
+background=/usr/share/backgrounds/tenketsu/aurora-teal.jpg
+default-user-image=/usr/share/icons/hicolor/scalable/apps/tenketsu-one.svg
 theme-name=Adwaita-dark
 icon-theme-name=Papirus-Dark
 font-name=Inter 11
@@ -171,7 +179,7 @@ for d in light-locker-settings ibus-setup org.freedesktop.IBus.Setup im-config r
   [ -f "$f" ] && echo "NoDisplay=true" >> "$f" || true
 done
 # plymouth: simple dark spinner
-plymouth-set-default-theme spinner 2>/dev/null || true
+plymouth-set-default-theme -R tenketsu 2>/dev/null || plymouth-set-default-theme tenketsu 2>/dev/null || true
 # live user gets the installer on the desktop dock
 python3 - <<'EOP'
 import json

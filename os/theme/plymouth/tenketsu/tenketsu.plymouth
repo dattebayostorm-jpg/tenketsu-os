@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Tenketsu
+Description=Tenketsu OS boot animation
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/tenketsu
+ScriptFile=/usr/share/plymouth/themes/tenketsu/tenketsu.script
