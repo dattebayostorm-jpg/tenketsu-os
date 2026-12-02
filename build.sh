@@ -23,6 +23,22 @@ mkdir -p config/package-lists config/hooks/normal config/includes.chroot config/
 # newer kernel + firmware for brand-new laptops (like Ubuntu's HWE): Debian bookworm-backports, pinned to kernel/firmware only
 echo "deb http://deb.debian.org/debian bookworm-backports main contrib non-free non-free-firmware" > config/archives/backports.list.chroot
 cp config/archives/backports.list.chroot config/archives/backports.list.binary
+# systemd-resolved points /etc/resolv.conf at a resolver that isn't running inside the build chroot,
+# so give the build plain DNS first (0001) and hand DNS back to resolved at the very end (9999).
+cat > config/hooks/normal/0001-build-dns.hook.chroot <<'EOF'
+#!/bin/sh
+rm -f /etc/resolv.conf
+printf 'nameserver 1.1.1.1
+nameserver 8.8.8.8
+' > /etc/resolv.conf
+EOF
+chmod +x config/hooks/normal/0001-build-dns.hook.chroot
+cat > config/hooks/normal/9999-resolved-dns.hook.chroot <<'EOF'
+#!/bin/sh
+rm -f /etc/resolv.conf
+ln -s ../run/systemd/resolve/stub-resolv.conf /etc/resolv.conf
+EOF
+chmod +x config/hooks/normal/9999-resolved-dns.hook.chroot
 cat > config/hooks/normal/0500-newer-kernel.hook.chroot <<'EOF'
 #!/bin/sh
 # swap Debian 12's kernel for the backports one (newer hardware support), letting apt pull its own dependencies
@@ -129,6 +145,9 @@ FallbackDNS=1.1.1.1#cloudflare-dns.com
 DNSOverTLS=opportunistic
 DNSSEC=allow-downgrade
 EOG
+# at every boot, point /etc/resolv.conf at systemd-resolved (live-build may restore its own copy at the end)
+mkdir -p $INC/etc/tmpfiles.d
+echo 'L+ /etc/resolv.conf - - - - ../run/systemd/resolve/stub-resolv.conf' > $INC/etc/tmpfiles.d/tenketsu-resolv.conf
 cat > $INC/etc/NetworkManager/conf.d/00-tenketsu-privacy.conf <<'EOG'
 [device]
 wifi.scan-rand-mac-address=yes
