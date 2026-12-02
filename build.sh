@@ -72,7 +72,7 @@ xdg-desktop-portal-gtk
 gnome-system-monitor gnome-calculator gnome-clocks cheese gnome-sound-recorder drawing gnome-characters
 copyq bleachbit clamtk remmina remmina-plugin-rdp remmina-plugin-vnc
 systemd-resolved wireguard-tools network-manager-openvpn-gnome torbrowser-launcher neofetch
-libreoffice-writer libreoffice-calc libreoffice-impress libreoffice-gtk3 libreoffice-style-papirus hunspell-en-us hyphen-en-us
+libreoffice-writer libreoffice-calc libreoffice-impress libreoffice-gtk3 hunspell-en-us hyphen-en-us
 plocate gamemode rfkill
 EOF
 
