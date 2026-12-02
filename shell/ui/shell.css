@@ -54,3 +54,8 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}kbd{fo
 #cal{left:50%;transform:translateX(-50%);width:300px}.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center;font-size:13px}.cal b{color:var(--ink3);font-weight:500;font-size:11px}.cal span{padding:6px 0;border-radius:8px}.cal .today{background:var(--acc);color:#041014;font-weight:700}
 #toast{position:fixed;bottom:100px;left:50%;transform:translateX(-50%);background:var(--glass2);padding:10px 18px;border-radius:12px;border:1px solid var(--line);opacity:0;transition:.25s;pointer-events:none;z-index:30}#toast.on{opacity:1}
 @media (max-width:900px){.widgets{grid-template-columns:1fr 1fr}#wTips{display:none}#hello{font-size:34px}}
+#ws{display:flex;gap:5px;align-items:center}#ws button{width:8px;height:8px;border-radius:4px;background:var(--ink3);padding:0;transition:.2s}
+#ws button.on{width:22px;background:var(--acc)}#ws button:hover{background:var(--ink2)}
+#bell{position:relative;font-size:13px}#bellN{position:absolute;top:-2px;right:2px;font-size:9px;background:var(--acc);color:#041014;border-radius:6px;padding:0 4px}#bellN:empty{display:none}
+#notifs{right:8px;width:360px;max-height:70vh;overflow:auto}.nh{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}.nh button{color:var(--acc);font-size:12px}
+.nt{padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.05);margin-bottom:6px}.nt small{color:var(--ink3)}.nt p{margin:4px 0 0;color:var(--ink2);font-size:13px}

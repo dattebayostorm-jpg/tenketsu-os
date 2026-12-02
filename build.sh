@@ -177,7 +177,7 @@ python3 - <<'EOP'
 import json
 p = "/etc/skel/.config/tenketsu/shell.json"
 c = json.load(open(p))
-c["dock"] = ["tenketsu-one", "tk-search", "tk-files", "xfce4-terminal", "chromium", "tk-settings", "tk-store", "install-debian"]
+c["dock"] = ["tenketsu-one", "tk-search", "tk-files", "xfce4-terminal", "chromium", "tk-settings", "tk-store", "tk-help", "install-debian"]
 json.dump(c, open(p, "w"))
 EOP
 EOF

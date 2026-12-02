@@ -41,6 +41,7 @@ grep -q '"night": true' "$HOME/.config/tenketsu/shell.json" 2>/dev/null && redsh
   xdotool windowunmap --sync "$W"
   xprop -id "$W" -f _NET_WM_WINDOW_TYPE 32a -set _NET_WM_WINDOW_TYPE _NET_WM_WINDOW_TYPE_DESKTOP
   xdotool windowmap --sync "$W"
+  wmctrl -i -r "$W" -b add,sticky,skip_taskbar,skip_pager 2>/dev/null   # the desktop shows on every workspace
   eval "$(xdotool getdisplaygeometry --shell)"
   xdotool windowmove "$W" 0 0 windowsize "$W" "$WIDTH" "$HEIGHT"
   # follow screen size changes (new monitor, resolution change)
@@ -48,6 +49,12 @@ grep -q '"night": true' "$HOME/.config/tenketsu/shell.json" 2>/dev/null && redsh
     eval "$(xdotool getdisplaygeometry --shell)"
     xdotool windowsize "$W" "$WIDTH" "$HEIGHT" 2>/dev/null || break
   done
+) &
+# first login: open the Welcome app
+(
+  for i in $(seq 1 60); do [ -f "$HOME/.config/tenketsu/token" ] && break; sleep 1; done
+  sleep 4
+  grep -q '"setup_done": true' "$HOME/.config/tenketsu/shell.json" 2>/dev/null || /opt/tenketsu/shell/bin/tk-app welcome
 ) &
 # first-run helpers (e.g. the "one" edition installs Tenketsu One on first login)
 for f in /etc/xdg/autostart/tenketsu-*.desktop; do

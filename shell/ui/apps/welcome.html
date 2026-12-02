@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Welcome to Tenketsu OS</title><link rel="stylesheet" href="app.css">
+<style>
+body{display:block;background:radial-gradient(900px 600px at 20% 0%,#103a40,#0c0c0f)}
+.wiz{max-width:720px;margin:0 auto;padding:40px 24px 30px;min-height:100vh;display:flex;flex-direction:column}
+.dots{display:flex;gap:6px;margin-bottom:28px}.dots i{flex:1;height:4px;border-radius:2px;background:var(--line)}.dots i.on{background:var(--acc)}
+h1{font-size:34px;font-weight:600;margin:0 0 8px;letter-spacing:-.5px}.lead{color:var(--ink2);font-size:16px;margin:0 0 24px}
+.step{flex:1}.nav{display:flex;justify-content:space-between;margin-top:28px}
+.pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.pick button{padding:14px;border-radius:14px;background:var(--s);border:1px solid var(--line);text-align:left}.pick button.on{border-color:var(--acc);background:var(--s2)}
+.logo{width:72px;height:72px;margin-bottom:18px}
+</style></head>
+<body>
+<div class="wiz">
+  <div class="dots" id="dots"></div>
+  <div class="step" id="step"></div>
+  <div class="nav"><button class="btn ghost" id="back">Back</button><button class="btn" id="next">Next</button></div>
+</div>
+<script src="app.js"></script>
+<script>
+let i = 0, C = {};
+const THEMES = { cyan: "#3fd0e0", violet: "#a78bfa", amber: "#f5b84a", lime: "#9be15d", rose: "#ff6b9a" };
+const STEPS = [
+  { html: () => `<svg class="logo" viewBox="0 0 64 64"><circle cx="32" cy="32" r="17" fill="none" stroke="#ededee" stroke-width="5"/><circle cx="32" cy="32" r="8" fill="var(--acc)"/></svg>
+      <h1>Welcome to Tenketsu OS</h1><p class="lead">Let's set things up. It takes about a minute, and you can change everything later in Settings.</p>` },
+  { html: () => `<h1>What should we call you?</h1><p class="lead">Shown in your greeting on the home screen.</p>
+      <input class="in" id="nm" style="width:100%;font-size:18px;padding:12px 16px" placeholder="Your name" value="${esc(C.name || "")}" maxlength="30">`,
+    save: async () => { C = await api("conf", { name: $("nm").value.trim() }); } },
+  { html: () => `<h1>Pick your colour</h1><p class="lead">Used across the desktop and apps.</p>
+      <div class="pick">${Object.entries(THEMES).map(([k, v]) => `<button data-t="${k}" class="${C.theme === k ? "on" : ""}"><span style="display:inline-block;width:18px;height:18px;border-radius:50%;background:${v};vertical-align:middle;margin-right:8px"></span>${k[0].toUpperCase() + k.slice(1)}</button>`).join("")}</div>`,
+    after: () => document.querySelectorAll("[data-t]").forEach((b) => (b.onclick = async () => { C = await api("conf", { theme: b.dataset.t }); document.documentElement.dataset.theme = C.theme; render(); })) },
+  { html: () => `<h1>Do you type in another language?</h1><p class="lead">Tick the ones you use. Switch while typing with <b>Alt + Shift</b>.</p><div id="kb">…</div>`,
+    after: async () => {
+      const k = await api("keyboards");
+      $("kb").innerHTML = `<div class="pick">${k.all.filter((x) => x.id !== "xkb:us::eng").map((x) => `<button data-kb="${esc(x.id)}" class="${x.on ? "on" : ""}">${esc(x.name)}</button>`).join("")}</div>`;
+      document.querySelectorAll("[data-kb]").forEach((b) => (b.onclick = () => { b.classList.toggle("on");
+        api("keyboards", { enable: [...document.querySelectorAll("[data-kb].on")].map((x) => x.dataset.kb) }); }));
+    } },
+  { html: () => `<h1>Get online</h1><p class="lead">Connect to Wi-Fi so you can install apps and get updates. Wired internet works automatically.</p><div id="wifi">Looking for networks…</div>`,
+    after: async () => {
+      const s = await api("status"), nets = await api("wifi/list");
+      if (s.wifi.wired || s.wifi.ssid) { $("wifi").innerHTML = `<p>✅ You're online${s.wifi.ssid ? " (" + esc(s.wifi.ssid) + ")" : ""}.</p>`; return; }
+      $("wifi").innerHTML = nets.length ? nets.map((n) => `<div class="row"><div>${esc(n.ssid)}<small>${n.secure ? "Secured" : "Open"} · ${n.signal}%</small></div><button class="btn ghost" data-ssid="${esc(n.ssid)}" data-sec="${n.secure ? 1 : 0}">Connect</button></div>`).join("") : "<p>No Wi-Fi found. You can skip this.</p>";
+      document.querySelectorAll("[data-ssid]").forEach((b) => (b.onclick = async () => {
+        const pw = b.dataset.sec === "1" ? prompt("Password for " + b.dataset.ssid) : null;
+        b.textContent = "Connecting…"; const r = await api("wifi/connect", { ssid: b.dataset.ssid, password: pw }); b.textContent = r.ok ? "Connected ✓" : "Try again"; }));
+    } },
+  { html: () => `<h1>Meet Tenketsu One</h1><p class="lead">Your AI that uses this computer for you: opens apps, browses, researches, writes documents and runs routines. It asks before anything risky.</p><div id="one">…</div>`,
+    after: async () => {
+      const o = await api("one");
+      $("one").innerHTML = o.installed ? "<p>✅ Tenketsu One is installed. Ask it anything from the search bar.</p>"
+        : `<div class="row"><div>Install Tenketsu One<small>Free. Downloads about 350 MB.</small></div><button class="btn" id="oi">Install</button></div>`;
+      if ($("oi")) $("oi").onclick = () => { api("one/install"); $("oi").textContent = "Installing in a window…"; };
+    } },
+  { html: () => `<h1>You're all set 🎉</h1><p class="lead">A few things to know:</p>
+      <div class="row"><div><b>Super</b> key<small>Open apps, search the web, ask Tenketsu One</small></div></div>
+      <div class="row"><div><b>Store</b><small>Thousands of apps from our Store, Flathub and Snap</small></div></div>
+      <div class="row"><div><b>Help</b><small>Guides for everything, in the Help app</small></div></div>
+      <div class="row"><div><b>Updates</b><small>Security updates install by themselves every day</small></div></div>`,
+    save: async () => { await api("conf", { setup_done: true }); } },
+];
+function render() {
+  $("dots").innerHTML = STEPS.map((_, k) => `<i class="${k <= i ? "on" : ""}"></i>`).join("");
+  $("step").innerHTML = STEPS[i].html();
+  $("back").style.visibility = i ? "visible" : "hidden";
+  $("next").textContent = i === STEPS.length - 1 ? "Start using Tenketsu OS" : i === 0 ? "Let's go" : "Next";
+  if (STEPS[i].after) STEPS[i].after();
+}
+$("next").onclick = async () => { if (STEPS[i].save) await STEPS[i].save(); if (i < STEPS.length - 1) { i++; render(); } else window.close(); };
+$("back").onclick = () => { if (i) { i--; render(); } };
+(async () => { C = await api("conf"); render(); })();
+</script>
+</body></html>

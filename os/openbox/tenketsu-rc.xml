@@ -12,7 +12,7 @@
     <font place="InactiveWindow"><name>Inter</name><size>10</size></font>
     <font place="MenuItem"><name>Inter</name><size>10</size></font>
   </theme>
-  <desktops><number>1</number></desktops>
+  <desktops><number>4</number><popupTime>600</popupTime></desktops>
   <!-- keep the top bar (34px) and the dock (~84px) visible when windows are maximized -->
   <margins><top>0</top><bottom>84</bottom><left>0</left><right>0</right></margins>
   <keyboard>
@@ -25,6 +25,16 @@
     <keybind key="W-i"><action name="Execute"><command>/opt/tenketsu/shell/bin/tk-app settings</command></action></keybind>
     <keybind key="W-d"><action name="ToggleShowDesktop"/></keybind>
     <keybind key="W-l"><action name="Execute"><command>loginctl lock-session</command></action></keybind>
+    <keybind key="W-1"><action name="GoToDesktop"><to>1</to></action></keybind>
+    <keybind key="W-S-1"><action name="SendToDesktop"><to>1</to></action></keybind>
+    <keybind key="W-2"><action name="GoToDesktop"><to>2</to></action></keybind>
+    <keybind key="W-S-2"><action name="SendToDesktop"><to>2</to></action></keybind>
+    <keybind key="W-3"><action name="GoToDesktop"><to>3</to></action></keybind>
+    <keybind key="W-S-3"><action name="SendToDesktop"><to>3</to></action></keybind>
+    <keybind key="W-4"><action name="GoToDesktop"><to>4</to></action></keybind>
+    <keybind key="W-S-4"><action name="SendToDesktop"><to>4</to></action></keybind>
+    <keybind key="C-A-Right"><action name="GoToDesktop"><to>right</to><wrap>no</wrap></action></keybind>
+    <keybind key="C-A-Left"><action name="GoToDesktop"><to>left</to><wrap>no</wrap></action></keybind>
     <keybind key="A-Tab"><action name="NextWindow"><finalactions><action name="Focus"/><action name="Raise"/><action name="Unshade"/></finalactions></action></keybind>
     <keybind key="A-S-Tab"><action name="PreviousWindow"/></keybind>
     <keybind key="A-F4"><action name="Close"/></keybind>

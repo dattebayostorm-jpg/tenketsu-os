@@ -63,7 +63,7 @@ jobs:
           for t in 40 80 120 160; do sleep 40; shot "2-desktop-${t}s"; done
           typ() { for ch in $(echo "$1" | sed 's/./& /g'); do key "$ch"; sleep 0.15; done; }
           typ tenketsu; key tab; sleep 0.5; typ live; key ret
-          sleep 45; shot 3-after-login; sleep 30; shot 4-desktop
+          sleep 45; shot 3-welcome; key ret; sleep 3; shot 3b-welcome-step2; sleep 1; printf '%s' '{"execute":"qmp_capabilities"} {"execute":"send-key","arguments":{"keys":[{"type":"qcode","data":"alt"},{"type":"qcode","data":"f4"}]}}' | socat - UNIX-CONNECT:/tmp/qmp.sock >/dev/null; sleep 25; shot 4-desktop
           key meta_l; sleep 5; shot 5-launcher
           key esc; sleep 1; key meta_l; sleep 2; typ term; sleep 3; shot 6-launcher-search
           key ret; sleep 8; shot 7-terminal
@@ -71,6 +71,8 @@ jobs:
           combo() { echo '{"execute":"qmp_capabilities"}' "{\"execute\":\"send-key\",\"arguments\":{\"keys\":[{\"type\":\"qcode\",\"data\":\"meta_l\"},{\"type\":\"qcode\",\"data\":\"$1\"}]}}" | socat - UNIX-CONNECT:/tmp/qmp.sock >/dev/null; }
           combo i; sleep 12; shot 9-settings
           combo e; sleep 12; shot 10-files
+          key meta_l; sleep 3; typ help; sleep 2; key ret; sleep 10; shot 11-help
+          combo 2; sleep 3; shot 12-workspace2; combo 1; sleep 2
           ls -lh shots
       - name: Publish this edition to the preview release
         if: success()

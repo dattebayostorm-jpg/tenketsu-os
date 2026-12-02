@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Help
+Comment=Guides for everything in Tenketsu OS
+Exec=tk-app help
+Icon=help-browser
+Categories=Utility;
+StartupWMClass=tenketsu-help

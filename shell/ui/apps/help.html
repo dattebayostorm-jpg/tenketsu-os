@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Help</title><link rel="stylesheet" href="app.css">
+<style>.guide h2{margin-top:0}.guide p,.guide li{color:var(--ink2);line-height:1.7}.guide kbd{font:12px var(--sans);padding:1px 6px;border:1px solid var(--line);border-radius:5px;color:var(--ink)}
+.guide ol,.guide ul{padding-left:20px}</style></head>
+<body>
+<aside><h1>Help</h1><div style="padding:0 6px 10px"><input class="in" id="q" placeholder="Search help" style="width:100%"></div><nav id="nav"></nav></aside>
+<main><div class="page guide" id="page"></div></main>
+<script src="app.js"></script>
+<script>
+const G = [
+  ["Getting started", "start", `<h2>Getting started</h2><p>Tenketsu OS is a full operating system with its own desktop, apps, search engine and a built-in AI.</p>
+    <ul><li>Press <kbd>Super</kbd> (the Windows key) to open apps, search the web or ask Tenketsu One.</li><li>The dock at the bottom has your favourite apps. Dots show which are open.</li>
+    <li>The top bar shows the time (click for a calendar) and Wi-Fi, sound and battery (click for quick settings).</li></ul>`],
+  ["Keyboard shortcuts", "keys", `<h2>Keyboard shortcuts</h2><ul>
+    <li><kbd>Super</kbd>: apps and search</li><li><kbd>Super</kbd>+<kbd>T</kbd>: terminal</li><li><kbd>Super</kbd>+<kbd>E</kbd>: files</li><li><kbd>Super</kbd>+<kbd>I</kbd>: settings</li>
+    <li><kbd>Super</kbd>+<kbd>L</kbd>: lock</li><li><kbd>Super</kbd>+<kbd>D</kbd>: show desktop</li><li><kbd>Super</kbd>+<kbd>←</kbd>/<kbd>→</kbd>: snap window to half the screen</li>
+    <li><kbd>Super</kbd>+<kbd>1</kbd>…<kbd>4</kbd>: switch workspace · <kbd>Super</kbd>+<kbd>Shift</kbd>+<kbd>1</kbd>…<kbd>4</kbd>: move window there</li>
+    <li><kbd>Alt</kbd>+<kbd>Tab</kbd>: switch windows</li><li><kbd>Alt</kbd>+<kbd>F4</kbd>: close window</li><li><kbd>Print</kbd>: screenshot (saved in Pictures)</li>
+    <li><kbd>Alt</kbd>+<kbd>Shift</kbd>: switch keyboard language</li></ul>`],
+  ["Install apps", "apps", `<h2>Install apps</h2><ol><li>Open <b>Store</b> from the dock.</li><li>Pick a category or type what you want, e.g. "photo editor".</li>
+    <li>Results come from our curated list, <b>Flathub</b> (thousands of apps) and the <b>Snap Store</b>. Click <b>Install</b>.</li>
+    <li>A window shows the progress. You may be asked for your password.</li></ol><p>Need something newer or rarer? The <b>Arch box</b> in Security Lab gives you the AUR.</p>`],
+  ["Wi-Fi and internet", "wifi", `<h2>Wi-Fi and internet</h2><ol><li>Click the Wi-Fi icon in the top bar, then <b>Wi-Fi</b>.</li><li>Pick your network and type the password.</li></ol>
+    <p>Wired internet connects by itself. Wi-Fi not showing at all? Open Settings → <b>Drivers</b> to see your Wi-Fi card.</p>`],
+  ["Type in Telugu, Hindi and more", "lang", `<h2>Type in Telugu, Hindi and more</h2><ol><li>Settings → <b>Language &amp; keyboard</b>.</li>
+    <li>Tick your language. "Phonetic" means you type how it sounds: <b>telugu</b> → తెలుగు, <b>namaste</b> → नमस्ते.</li>
+    <li>Press <kbd>Alt</kbd>+<kbd>Shift</kbd> to switch between English and your language while typing.</li></ol>`],
+  ["Updates", "updates", `<h2>Updates</h2><p>Security updates install by themselves every day. To install everything else: Settings → <b>Updates</b> → <b>Update now</b>.</p>`],
+  ["NVIDIA and other drivers", "drivers", `<h2>NVIDIA and other drivers</h2><p>Settings → <b>Drivers</b> checks your graphics and Wi-Fi. If an NVIDIA driver would help, click <b>Install</b>, then restart.</p>`],
+  ["Bluetooth and printers", "bt", `<h2>Bluetooth and printers</h2><p>Settings → <b>Bluetooth &amp; printers</b>. Turn on your headphones or speaker's pairing mode, then pick it in the Bluetooth window. For printers, click <b>Add</b>. Most USB and Wi-Fi printers are found automatically.</p>`],
+  ["Screens and night light", "disp", `<h2>Screens and night light</h2><p>Settings → <b>Displays</b> to change resolution or use two screens (<b>Extend</b> or <b>Mirror</b>). Turn on <b>Night light</b> for warmer colours at night.</p>`],
+  ["Tenketsu One (AI)", "one", `<h2>Tenketsu One</h2><p>Your AI assistant. Type a question in the search bar and choose <b>Ask Tenketsu One</b>, or open it from the dock.
+    It can open apps, browse, research, write documents and run daily routines, and it asks before anything risky. Install it from Settings → Tenketsu One if you haven't yet.</p>`],
+  ["Tenketsu Search", "search", `<h2>Tenketsu Search</h2><p>Our own search engine: our crawler, our index, our ranking. Try maths (<b>15% of 2400</b>), conversions (<b>5 km to miles</b>), time (<b>time in tokyo</b>) or questions (<b>what is india</b>). It has <b>Images</b> and <b>News</b> tabs too.</p>`],
+  ["Security Lab (Kali tools)", "lab", `<h2>Security Lab</h2><p>Kali Linux's security tools in a safe container, for learning ethical hacking, CTFs and testing <b>your own</b> devices. Never use them on systems you don't have written permission to test: that's illegal.</p>`],
+  ["Security and privacy", "sec", `<h2>Security and privacy</h2><ul><li>The firewall is on: nothing from outside can connect in.</li><li>AppArmor limits what apps can touch.</li>
+    <li>Lock with <kbd>Super</kbd>+<kbd>L</kbd>. It locks by itself when you sleep the computer.</li><li>Remote login (SSH) and the web dashboard (Cockpit) are off until you turn them on.</li>
+    <li>Tenketsu Search runs on your computer and doesn't track you.</li></ul>`],
+  ["Install Tenketsu OS on a computer", "install", `<h2>Install Tenketsu OS</h2><ol><li>Write the ISO to a USB stick with <b>Rufus</b> or <b>balenaEtcher</b>.</li>
+    <li>Boot from the USB (press F12, F9 or Esc at startup to choose it).</li><li>Try it live. When you're happy, open <b>Install Tenketsu OS</b> from the dock.</li>
+    <li>Choose a language, your timezone and a disk. You can tick <b>Encrypt</b> to protect your files with a password.</li></ol>
+    <p><b>Careful:</b> installing replaces what's on the disk you pick. Back up your files first, or use a spare disk.</p>`],
+  ["Something isn't working", "fix", `<h2>Something isn't working</h2><ul><li><b>Frozen app:</b> <kbd>Alt</kbd>+<kbd>F4</kbd>, or right-click it in the dock.</li>
+    <li><b>No sound:</b> click the sound icon in the top bar and raise the volume. Check Settings → Sound.</li><li><b>Screen looks wrong:</b> Settings → Displays.</li>
+    <li><b>Still stuck?</b> Ask Tenketsu One, or report it on GitHub so we can fix it for everyone.</li></ul>`],
+];
+function nav(list) { $("nav").innerHTML = list.map(([t, id]) => `<button data-g="${id}">${esc(t)}</button>`).join(""); }
+function show(id) {
+  const g = G.find((x) => x[1] === id) || G[0];
+  $("page").innerHTML = g[2];
+  document.querySelectorAll("#nav button").forEach((b) => b.classList.toggle("on", b.dataset.g === g[1]));
+}
+$("nav").onclick = (e) => { const b = e.target.closest("button"); if (b) show(b.dataset.g); };
+$("q").oninput = () => {
+  const q = $("q").value.toLowerCase().trim();
+  const hits = q ? G.filter(([t, , h]) => (t + " " + h.replace(/<[^>]+>/g, " ")).toLowerCase().includes(q)) : G;
+  nav(hits); if (hits.length) show(hits[0][1]);
+};
+nav(G); show(new URLSearchParams(location.search).get("g") || "start");
+</script>
+</body></html>

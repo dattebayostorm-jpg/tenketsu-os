@@ -60,7 +60,34 @@ function renderDock() {
   const act = WINS.find((w) => w.active);
   $("focusTitle").textContent = act ? act.title : "";
 }
-async function pollWins() { try { WINS = await get("windows"); renderDock(); } catch (_) {} }
+let WS = { current: 0, count: 1 };
+async function pollWins() {
+  try {
+    const [w, ws] = await Promise.all([get("windows"), get("workspaces")]);
+    WS = ws; WINS = w.filter((x) => x.desk === WS.current || x.desk < 0);
+    renderDock(); renderWs();
+  } catch (_) {}
+}
+function renderWs() {
+  if (WS.count < 2) { $("ws").innerHTML = ""; return; }
+  $("ws").innerHTML = Array.from({ length: WS.count }, (_, k) => `<button data-ws="${k}" class="${k === WS.current ? "on" : ""}" title="Workspace ${k + 1}"></button>`).join("");
+}
+$("ws").onclick = (e) => { const b = e.target.closest("[data-ws]"); if (b) post("workspaces", { go: +b.dataset.ws }).then(pollWins); };
+
+// ---------------- notification center ----------------
+let seenN = 0;
+async function notifs(open) {
+  try {
+    const list = await get("notifs");
+    $("bellN").textContent = list.length > seenN ? String(list.length - seenN) : "";
+    if (!open) return;
+    seenN = list.length; $("bellN").textContent = "";
+    $("nlist").innerHTML = list.length ? list.map((n) => `<div class="nt"><small>${esc(n.app)}</small><div><b>${esc(n.title)}</b></div>${n.body ? `<p>${esc(n.body)}</p>` : ""}</div>`).join("")
+      : `<p style="color:var(--ink3)">No notifications.</p>`;
+  } catch (_) {}
+}
+$("bell").onclick = (e) => { e.stopPropagation(); const h = $("notifs").classList.contains("hidden"); closeAll(); if (h) { $("notifs").classList.remove("hidden"); notifs(true); } };
+$("nclear").onclick = () => post("notifs", { clear: true }).then(() => { seenN = 0; notifs(true); });
 
 // ---------------- launcher ----------------
 let sel = 0, results = [];
@@ -110,10 +137,10 @@ $("menuBtn").onclick = $("allBtn").onclick = () => openLauncher();
 $("ask").onsubmit = (e) => { e.preventDefault(); const v = $("askIn").value.trim(); $("askIn").value = ""; openLauncher(v); };
 
 // ---------------- quick settings ----------------
-function closeAll() { ["launcher", "quick", "cal"].forEach((id) => $(id).classList.add("hidden")); }
+function closeAll() { ["launcher", "quick", "cal", "notifs"].forEach((id) => $(id).classList.add("hidden")); }
 $("statusBtn").onclick = (e) => { e.stopPropagation(); const h = $("quick").classList.contains("hidden"); closeAll(); if (h) { $("quick").classList.remove("hidden"); status(); } };
 $("clock").onclick = (e) => { e.stopPropagation(); const h = $("cal").classList.contains("hidden"); closeAll(); if (h) { calendar(); $("cal").classList.remove("hidden"); } };
-document.addEventListener("click", (e) => { if (!e.target.closest(".pop") && !e.target.closest("#launcher")) ["quick", "cal"].forEach((id) => $(id).classList.add("hidden")); });
+document.addEventListener("click", (e) => { if (!e.target.closest(".pop") && !e.target.closest("#launcher")) ["quick", "cal", "notifs"].forEach((id) => $(id).classList.add("hidden")); });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeAll(); });
 $("sVol").oninput = (e) => post("volume", { pct: +e.target.value });
 $("sBr").oninput = (e) => post("brightness", { pct: +e.target.value });
@@ -206,7 +233,7 @@ async function loadConf() {
   await loadConf();
   APPS = await get("apps");
   renderDock(); tick(); sys(); status(); one(); pollWins();
-  setInterval(tick, 5000); setInterval(sys, 3000); setInterval(status, 10000); setInterval(one, 8000); setInterval(pollWins, 1000);
+  setInterval(tick, 5000); setInterval(sys, 3000); setInterval(status, 10000); setInterval(one, 8000); setInterval(pollWins, 1000); setInterval(() => notifs(false), 5000);
   setInterval(async () => { APPS = await get("apps"); }, 60000);
   events();
 })();

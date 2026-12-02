@@ -11,10 +11,12 @@
 
 <header id="bar">
   <button id="menuBtn" class="logo" aria-label="Apps"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="17" fill="none" stroke="currentColor" stroke-width="6"/><circle cx="32" cy="32" r="8" fill="var(--acc)"/></svg><span>Tenketsu</span></button>
+  <div id="ws" title="Workspaces (Super+1…4)"></div>
   <div id="focusTitle"></div>
   <div class="mid"><button id="clock"></button></div>
   <div class="right">
     <span id="oneDot" class="pill" title="Tenketsu One"></span>
+    <button id="bell" class="status" aria-label="Notifications">🔔<b id="bellN"></b></button>
     <button id="statusBtn" class="status" aria-label="Quick settings">
       <span id="icNet"></span><span id="icVol"></span><span id="icBat"></span>
     </button>
@@ -60,6 +62,7 @@
 </div>
 
 <div id="cal" class="pop hidden"></div>
+<div id="notifs" class="pop hidden"><div class="nh"><b>Notifications</b><button id="nclear">Clear all</button></div><div id="nlist"></div></div>
 <div id="toast"></div>
 <script src="shell.js"></script>
 </body>

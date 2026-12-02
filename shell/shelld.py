@@ -149,11 +149,38 @@ def windows():
         p = line.split(None, 4)
         if len(p) < 5 or p[1] == "-1":
             continue
-        wid, _, wmclass, _, title = p
+        wid, desk, wmclass, _, title = p
         if "tenketsu-shell" in wmclass.lower() or title == "Tenketsu Shell":
             continue
-        out.append({"id": wid, "cls": wmclass.split(".")[-1].lower(), "title": title,
+        out.append({"id": wid, "desk": int(desk) if desk.lstrip("-").isdigit() else 0, "cls": wmclass.split(".")[-1].lower(), "title": title,
                     "active": active[0] and int(wid, 16) == int(active[0], 16)})
+    return out
+
+
+def workspaces(go=None):
+    if go is not None and have("wmctrl"):
+        run(["wmctrl", "-s", str(int(go))])
+    cur = run("xprop -root _NET_CURRENT_DESKTOP").split()[-1:] or ["0"]
+    n = run("xprop -root _NET_NUMBER_OF_DESKTOPS").split()[-1:] or ["1"]
+    try:
+        return {"current": int(cur[0]), "count": int(n[0])}
+    except ValueError:
+        return {"current": 0, "count": 1}
+
+
+def notifications(clear=False):
+    """Notification history from dunst (the notification daemon), newest first."""
+    if clear:
+        run("dunstctl history-clear")
+        return []
+    try:
+        d = json.loads(run("dunstctl history") or "{}")
+    except ValueError:
+        return []
+    out = []
+    for n in (d.get("data") or [[]])[0][:50]:
+        g = lambda k: (n.get(k) or {}).get("data", "")
+        out.append({"app": g("appname"), "title": g("summary"), "body": g("body"), "ts": g("timestamp")})
     return out
 
 
@@ -730,6 +757,10 @@ class H(BaseHTTPRequestHandler):
             return self.reply(apps())
         if ep == "launch":
             return self.reply({"ok": launch(b.get("id"), b.get("cmd"), b.get("arg"))})
+        if ep == "workspaces":
+            return self.reply(workspaces(b.get("go") if b else None))
+        if ep == "notifs":
+            return self.reply(notifications(bool(b.get("clear")) if b else False))
         if ep == "windows":
             return self.reply(windows())
         if ep == "win":

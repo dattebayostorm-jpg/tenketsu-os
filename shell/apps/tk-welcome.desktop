@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Welcome
+Comment=Set up Tenketsu OS
+Exec=tk-app welcome
+Icon=tenketsu-one
+Categories=Utility;
+StartupWMClass=tenketsu-welcome
