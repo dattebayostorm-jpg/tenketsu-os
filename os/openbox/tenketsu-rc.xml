@@ -35,6 +35,10 @@
     <keybind key="W-S-4"><action name="SendToDesktop"><to>4</to></action></keybind>
     <keybind key="C-A-Right"><action name="GoToDesktop"><to>right</to><wrap>no</wrap></action></keybind>
     <keybind key="C-A-Left"><action name="GoToDesktop"><to>left</to><wrap>no</wrap></action></keybind>
+    <keybind key="W-v"><action name="Execute"><command>copyq toggle</command></action></keybind>
+    <keybind key="W-period"><action name="Execute"><command>gnome-characters</command></action></keybind>
+    <keybind key="C-S-Escape"><action name="Execute"><command>gnome-system-monitor</command></action></keybind>
+    <keybind key="W-S-s"><action name="Execute"><command>xfce4-screenshooter -r</command></action></keybind>
     <keybind key="A-Tab"><action name="NextWindow"><finalactions><action name="Focus"/><action name="Raise"/><action name="Unshade"/></finalactions></action></keybind>
     <keybind key="A-S-Tab"><action name="PreviousWindow"/></keybind>
     <keybind key="A-F4"><action name="Close"/></keybind>

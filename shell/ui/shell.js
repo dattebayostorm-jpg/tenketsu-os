@@ -150,7 +150,11 @@ document.querySelectorAll("[data-p]").forEach((b) => (b.onclick = () => {
   post("power", { op: p });
 }));
 $("openSettings").onclick = () => { const a = APPS.find((x) => x.id === "tk-settings"); if (a) launch(a); };
-$("tDnd").onclick = (e) => { const t = e.currentTarget; t.classList.toggle("on"); t.querySelector("small").textContent = t.classList.contains("on") ? "On" : "Off"; };
+$("tDnd").onclick = async (e) => {
+  const t = e.currentTarget, on = !t.classList.contains("on");
+  const r = await post("dnd", { on });
+  t.classList.toggle("on", r.on); t.querySelector("small").textContent = r.on ? "On: pop-ups paused" : "Off";
+};
 $("tWifi").onclick = async () => {
   const L = $("wifiList"); L.classList.toggle("hidden"); if (L.classList.contains("hidden")) return;
   L.innerHTML = "<small style='color:var(--ink3)'>Scanning…</small>";

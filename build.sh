@@ -69,6 +69,8 @@ power-profiles-daemon
 timeshift gnome-disk-utility vlc
 orca magnus onboard accountsservice
 xdg-desktop-portal-gtk
+gnome-system-monitor gnome-calculator gnome-clocks cheese gnome-sound-recorder drawing gnome-characters
+copyq bleachbit clamtk remmina remmina-plugin-rdp remmina-plugin-vnc
 EOF
 
 INC=config/includes.chroot
@@ -167,6 +169,9 @@ EOM
 ufw default deny incoming >/dev/null 2>&1 || true
 ufw default allow outgoing >/dev/null 2>&1 || true
 sed -i 's/^ENABLED=.*/ENABLED=yes/' /etc/ufw/ufw.conf 2>/dev/null || true
+# Microsoft core fonts (Arial, Times New Roman…) so Word/PowerPoint files look right
+echo "ttf-mscorefonts-installer msttcorefonts/accepted-mscorefonts-eula select true" | debconf-set-selections
+apt-get install -y ttf-mscorefonts-installer || true
 # server tools are installed but OFF until the user turns them on in Settings
 systemctl disable ssh.service cockpit.socket 2>/dev/null || true
 # Wireshark without root (the user is added to the group by Calamares/live-config via EXTRA groups below)

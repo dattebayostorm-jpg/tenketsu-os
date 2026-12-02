@@ -736,6 +736,25 @@ def backups(action=None):
     return {"available": have("timeshift")}
 
 
+def dnd(on=None):
+    """Do Not Disturb: pause pop-up notifications (they still go to the 🔔 history)."""
+    if on is not None:
+        run(["dunstctl", "set-paused", "true" if on else "false"])
+    return {"on": run("dunstctl is-paused") == "true"}
+
+
+def windows_apps(install=False):
+    """Run Windows .exe programs with Bottles (Wine in a tidy app)."""
+    have_b = "com.usebottles.bottles" in run("flatpak list --app --columns=application", 15)
+    if install and not have_b:
+        in_terminal("flatpak install -y --noninteractive flathub com.usebottles.bottles && "
+                    "xdg-mime default com.usebottles.bottles.desktop application/x-ms-dos-executable application/x-msdownload application/x-msi",
+                    "Setting up Windows apps")
+    elif install:
+        subprocess.Popen(["flatpak", "run", "com.usebottles.bottles"], start_new_session=True)
+    return {"installed": have_b}
+
+
 def phone_link(install=False):
     if install:
         in_terminal("pkexec apt-get install -y kdeconnect && kdeconnect-app &", "Installing Phone Link")
@@ -957,6 +976,10 @@ class H(BaseHTTPRequestHandler):
             return self.reply(wallpapers())
         if ep == "backups":
             return self.reply(backups(b.get("action") if b else None))
+        if ep == "dnd":
+            return self.reply(dnd(b.get("on") if b else None))
+        if ep == "winapps":
+            return self.reply(windows_apps(bool(b.get("install")) if b else False))
         if ep == "phonelink":
             return self.reply(phone_link(bool(b.get("install")) if b else False))
         if ep == "drivers":
@@ -984,7 +1007,8 @@ class H(BaseHTTPRequestHandler):
         if ep == "device":
             tool = {"bluetooth": "blueman-manager", "printers": "system-config-printer", "displays": "arandr",
                     "screenshot": "xfce4-screenshooter", "recorder": "simplescreenrecorder",
-                    "phone": "kdeconnect-app", "disks": "gnome-disks"}.get(b.get("what"))
+                    "phone": "kdeconnect-app", "disks": "gnome-disks",
+                    "clamtk": "clamtk", "bleachbit": "bleachbit", "gnome-system-monitor": "gnome-system-monitor"}.get(b.get("what"))
             if tool and have(tool):
                 subprocess.Popen([tool], start_new_session=True)
             return self.reply({"ok": bool(tool and have(tool))})

@@ -14,6 +14,8 @@ picom -b --backend xrender --no-fading-openclose 2>/dev/null
 lxpolkit >/dev/null 2>&1 &
 dunst >/dev/null 2>&1 &
 nm-applet --indicator >/dev/null 2>&1 &
+# clipboard history (Super+V), like Windows
+copyq --start-server >/dev/null 2>&1 &
 # lock screen (Super+L, quick settings, and after suspend)
 light-locker --lock-on-suspend --lock-after-screensaver=0 >/dev/null 2>&1 &
 # Indian-language typing: switch keyboards with Alt+Shift

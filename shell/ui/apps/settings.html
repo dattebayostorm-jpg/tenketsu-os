@@ -63,6 +63,10 @@ S.defaults = () => `<h2>Default apps</h2><div id="df">…</div>`;
 S.backup = () => `<h2>Backups &amp; phone</h2>
   <div class="row"><div>Backup now<small>Saves a snapshot of the system. If an update breaks something, you can go back.</small></div><button class="btn" id="bk">Make a backup</button></div>
   <div class="row"><div>Restore or schedule backups<small>Opens Timeshift</small></div><button class="btn ghost" id="bko">Open</button></div>
+  <div class="row"><div>Windows apps (.exe)<small>Run many Windows programs and games with Bottles (Wine). Not every program works, but most common ones do.</small></div><button class="btn ghost" id="wa">…</button></div>
+  <div class="row"><div>Virus scan<small>Scan a USB stick or downloaded files (ClamAV)</small></div><button class="btn ghost" data-run="clamtk">Open</button></div>
+  <div class="row"><div>Disk cleanup<small>Free up space by clearing caches and old files</small></div><button class="btn ghost" data-run="bleachbit">Open</button></div>
+  <div class="row"><div>Task manager<small>See what's using your computer. Shortcut: Ctrl+Shift+Esc</small></div><button class="btn ghost" data-run="gnome-system-monitor">Open</button></div>
   <div class="row"><div>Phone link<small>Send files, share clipboard and see phone notifications on this computer (Android: install KDE Connect from the Play Store)</small></div><button class="btn ghost" id="ph">…</button></div>`;
 Object.assign(HOOKS_EXTRA = {}, {
   async power() {
@@ -103,6 +107,10 @@ Object.assign(HOOKS_EXTRA = {}, {
   async backup() {
     $("bk").onclick = () => { api("backups", { action: "snapshot" }); $("bk").textContent = "Backing up… (see window)"; };
     $("bko").onclick = () => api("backups", { action: "open" });
+    const w = await api("winapps");
+    $("wa").textContent = w.installed ? "Open Bottles" : "Set up";
+    $("wa").onclick = () => { api("winapps", { install: true }); $("wa").textContent = w.installed ? "Opening…" : "Setting up… (see window)"; };
+    document.querySelectorAll("[data-run]").forEach((b) => (b.onclick = () => api("device", { what: b.dataset.run })));
     const p = await api("phonelink");
     $("ph").textContent = p.installed ? "Open" : "Set up";
     $("ph").onclick = () => p.installed ? api("device", { what: "phone" }) : api("phonelink", { install: true });
