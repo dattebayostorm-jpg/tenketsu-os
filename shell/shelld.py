@@ -792,6 +792,51 @@ def privacy_status():
             "mac_random": "random" in mac or "stable" in mac, "telemetry": False, "firewall": firewall()["on"]}
 
 
+def find_files(q):
+    """Files whose name matches, newest index first (plocate is fast; falls back to a quick find in home)."""
+    q = (q or "").strip()
+    if len(q) < 2:
+        return []
+    if have("plocate"):
+        out = run(["plocate", "-i", "-l", "40", "-b", q], 5).splitlines()
+    if not have("plocate") or not out:
+        out = run(["find", HOME, "-maxdepth", "5", "-iname", f"*{q}*", "-not", "-path", "*/.*"], 5).splitlines()[:40]
+    home_first = sorted(out, key=lambda p: (not p.startswith(HOME), "/." in p, len(p)))
+    return [{"path": p, "name": os.path.basename(p), "dir": os.path.isdir(p)} for p in home_first[:15]]
+
+
+def tiles(what=None, on=None):
+    """Quick-settings toggles: Bluetooth, airplane mode, battery saver."""
+    if what == "bluetooth" and on is not None:
+        run(["bluetoothctl", "power", "on" if on else "off"], 8)
+    elif what == "airplane" and on is not None:
+        run(["nmcli", "radio", "all", "off" if on else "on"])
+        run(["rfkill", "block" if on else "unblock", "bluetooth"])
+    elif what == "saver" and on is not None:
+        run(["powerprofilesctl", "set", "power-saver" if on else "balanced"])
+    bt = "Powered: yes" in run(["bluetoothctl", "show"], 5)
+    radios = run("nmcli radio all")
+    return {"bluetooth": bt, "airplane": "enabled" not in radios and bool(radios), "saver": run("powerprofilesctl get") == "power-saver",
+            "night": bool(load_conf().get("night"))}
+
+
+COMPONENTS_URL = "https://github.com/dattebayostorm-jpg/tenketsu-os/releases/download/components"
+
+
+def components(update=False):
+    """Tenketsu's own parts (desktop shell, search engine, apps) update separately from Debian packages:
+    a tarball + .sha256 on our GitHub release, verified before anything is replaced."""
+    cur = (open("/opt/tenketsu/VERSION").read().strip() if os.path.exists("/opt/tenketsu/VERSION") else "dev")
+    latest = run(["curl", "-fsSL", "-m", "8", COMPONENTS_URL + "/VERSION"], 10).strip()
+    if update and latest and latest != cur:
+        in_terminal(
+            "set -e; T=$(mktemp -d); cd $T; "
+            f"curl -fL -o c.tgz {COMPONENTS_URL}/tenketsu-components.tar.gz; curl -fsSL -o c.sha {COMPONENTS_URL}/tenketsu-components.tar.gz.sha256; "
+            "[ \"$(sha256sum c.tgz | cut -d' ' -f1)\" = \"$(cut -d' ' -f1 c.sha)\" ] || { echo 'Checksum mismatch: not installing.'; exit 1; }; "
+            "pkexec sh -c \"tar -xzf $T/c.tgz -C /opt/tenketsu\"; echo 'Updated. Log out and back in to finish.'", "Updating Tenketsu")
+    return {"current": cur, "latest": latest or None, "available": bool(latest and latest != cur)}
+
+
 def dnd(on=None):
     """Do Not Disturb: pause pop-up notifications (they still go to the 🔔 history)."""
     if on is not None:
@@ -1035,6 +1080,12 @@ class H(BaseHTTPRequestHandler):
             return self.reply(weather())
         if ep == "privacy":
             return self.reply(privacy_status())
+        if ep == "components":
+            return self.reply(components(bool(b.get("update")) if b else False))
+        if ep == "findfiles":
+            return self.reply(find_files(q.get("q", "")))
+        if ep == "tiles":
+            return self.reply(tiles(b.get("what"), b.get("on")) if b else tiles())
         if ep == "dnd":
             return self.reply(dnd(b.get("on") if b else None))
         if ep == "winapps":

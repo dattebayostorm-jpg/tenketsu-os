@@ -73,6 +73,7 @@ gnome-system-monitor gnome-calculator gnome-clocks cheese gnome-sound-recorder d
 copyq bleachbit clamtk remmina remmina-plugin-rdp remmina-plugin-vnc
 systemd-resolved wireguard-tools network-manager-openvpn-gnome torbrowser-launcher neofetch
 libreoffice-writer libreoffice-calc libreoffice-impress libreoffice-gtk3 libreoffice-style-papirus hunspell-en-us hyphen-en-us
+plocate gamemode rfkill
 EOF
 
 INC=config/includes.chroot
@@ -80,6 +81,7 @@ mkdir -p $INC/opt/tenketsu $INC/usr/local/bin $INC/usr/share/xsessions $INC/etc/
          $INC/etc/lightdm/lightdm.conf.d $INC/etc/skel/.config/tenketsu $INC/usr/share/applications $INC/etc
 cp -r "$SRC/shell" $INC/opt/tenketsu/shell
 cp -r "$SRC/search" $INC/opt/tenketsu/search
+echo "${VERSION}.$(date +%Y%m%d)" > $INC/opt/tenketsu/VERSION
 [ -f "$SRC/search/index.db" ] && cp "$SRC/search/index.db" $INC/opt/tenketsu/search/index.db || true
 chmod +x $INC/opt/tenketsu/shell/bin/* $INC/opt/tenketsu/shell/shelld.py
 install -m755 "$SRC/os/session/tenketsu-session" $INC/usr/local/bin/tenketsu-session
@@ -95,6 +97,11 @@ mkdir -p $INC/usr/share/backgrounds/tenketsu $INC/usr/share/plymouth/themes
 cp "$SRC"/os/theme/wallpapers/*.jpg $INC/usr/share/backgrounds/tenketsu/
 cp -r "$SRC/os/theme/plymouth/tenketsu" $INC/usr/share/plymouth/themes/
 mkdir -p $INC/usr/share/tenketsu $INC/etc/skel/.config/neofetch $INC/usr/share/tenketsu/calamares
+mkdir -p $INC/usr/share/sounds/tenketsu $INC/usr/share/grub/themes $INC/etc/xdg/dunst
+cp "$SRC"/os/theme/sounds/*.wav $INC/usr/share/sounds/tenketsu/
+cp -r "$SRC/os/theme/grub" $INC/usr/share/grub/themes/tenketsu
+cp "$SRC/os/theme/dunstrc" $INC/etc/xdg/dunst/dunstrc
+install -m755 "$SRC/os/theme/notify-sound.sh" $INC/usr/share/tenketsu/notify-sound.sh
 cp "$SRC/os/theme/branding/logo.txt" $INC/usr/share/tenketsu/logo.txt
 cp "$SRC/os/theme/branding/neofetch.conf" $INC/etc/skel/.config/neofetch/config.conf
 cp "$SRC"/os/theme/branding/calamares-*.png "$SRC/os/theme/branding/show.qml" $INC/usr/share/tenketsu/calamares/
@@ -151,10 +158,12 @@ font-name=Inter 11
 clock-format=%a %d %b, %H:%M
 EOF
 cat > $INC/etc/os-release.tenketsu <<EOF
-PRETTY_NAME="Tenketsu OS ${VERSION}"
+PRETTY_NAME="Tenketsu OS ${VERSION} Genesis"
 NAME="Tenketsu OS"
 VERSION_ID="${VERSION}"
-VERSION="${VERSION} (bookworm base)"
+VERSION="${VERSION} (Genesis)"
+VERSION_CODENAME=bookworm
+TENKETSU_CODENAME=genesis
 ID=tenketsu
 ID_LIKE=debian
 HOME_URL="https://dattebayostorm-jpg.github.io/"
@@ -176,6 +185,14 @@ set -e
 cp /etc/os-release.tenketsu /usr/lib/os-release && rm -f /etc/os-release && ln -s ../usr/lib/os-release /etc/os-release
 echo "Tenketsu OS \n \l" > /etc/issue
 sed -i 's/^GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR="Tenketsu OS"/' /etc/default/grub 2>/dev/null || true
+mkdir -p /etc/default/grub.d
+cat > /etc/default/grub.d/tenketsu.cfg <<'EOM'
+GRUB_DISTRIBUTOR="Tenketsu OS"
+GRUB_THEME="/usr/share/grub/themes/tenketsu/theme.txt"
+GRUB_GFXMODE=1920x1080,1366x768,auto
+GRUB_TIMEOUT=3
+GRUB_CMDLINE_LINUX_DEFAULT="quiet splash"
+EOM
 # default terminal + default session
 update-alternatives --set x-terminal-emulator /usr/bin/xfce4-terminal.wrapper 2>/dev/null || true
 update-alternatives --install /usr/share/xsessions/default.desktop default.desktop /usr/share/xsessions/tenketsu.desktop 90 || true

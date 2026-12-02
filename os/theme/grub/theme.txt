@@ -1,0 +1,25 @@
+# Tenketsu OS boot menu
+desktop-image: "background.png"
+title-text: ""
+message-color: "#a1a1aa"
+terminal-font: "Unifont Regular 16"
++ boot_menu {
+    left = 35%
+    top = 48%
+    width = 30%
+    height = 30%
+    item_color = "#cfcfd4"
+    selected_item_color = "#041014"
+    item_height = 34
+    item_spacing = 6
+    item_padding = 10
+    selected_item_pixmap_style = "select_*.png"
+}
++ label {
+    left = 0
+    top = 92%
+    width = 100%
+    align = "center"
+    color = "#71717a"
+    text = "Use ↑ ↓ and Enter. Starting Tenketsu OS automatically…"
+}

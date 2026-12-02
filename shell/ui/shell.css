@@ -89,3 +89,6 @@ html.taskbar .pop{top:auto;bottom:58px}
 html.taskbar #cal{left:auto;right:8px;transform:none}
 html.taskbar #launcher{padding-top:0;align-items:flex-end;padding-bottom:64px}
 html.taskbar .lpanel{flex-direction:column-reverse}
+
+#ctx button{display:block;width:100%;text-align:left;padding:8px 12px;border-radius:8px}#ctx button:hover{background:var(--acc);color:#041014}
+.qi.calc .k{font-size:22px;color:var(--ink);font-weight:600}

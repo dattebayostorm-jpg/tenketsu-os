@@ -52,6 +52,8 @@ grep -q '"night": true' "$HOME/.config/tenketsu/shell.json" 2>/dev/null && redsh
     xdotool windowsize "$W" "$WIDTH" "$HEIGHT" 2>/dev/null || break
   done
 ) &
+# startup chime (turn off by creating ~/.config/tenketsu/mute-sounds)
+( sleep 3; [ -f "$HOME/.config/tenketsu/mute-sounds" ] || paplay /usr/share/sounds/tenketsu/startup.wav ) >/dev/null 2>&1 &
 # first login: open the Welcome app
 (
   for i in $(seq 1 60); do [ -f "$HOME/.config/tenketsu/token" ] && break; sleep 1; done

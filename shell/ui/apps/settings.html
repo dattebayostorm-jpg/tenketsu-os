@@ -161,6 +161,10 @@ const HOOKS = {
       <button class="btn" id="upd">${n ? "Update now" : "Check again"}</button></div>
       ${n ? `<p style="color:var(--ink3);font-size:13px">${esc([...u.apt, ...u.flatpak].slice(0, 40).join(", "))}${n > 40 ? "…" : ""}</p>` : ""}`;
     $("upd").onclick = () => n ? api("updates/install") : show("updates");
+    const c = await api("components");
+    $("up").insertAdjacentHTML("beforeend", `<div class="row"><div>Tenketsu components<small>Desktop, search engine and apps · version ${esc(c.current)}${c.latest ? " · latest " + esc(c.latest) : ""}</small></div>
+      ${c.available ? `<button class="btn" id="cup">Update Tenketsu</button>` : "<span>Up to date ✓</span>"}</div>`);
+    if ($("cup")) $("cup").onclick = () => api("components", { update: true });
   },
   async security() {
     const f = await api("firewall");

@@ -3,6 +3,6 @@ Type=Application
 Name=Help
 Comment=Guides for everything in Tenketsu OS
 Exec=tk-app help
-Icon=help-browser
+Icon=tk-help
 Categories=Utility;
 StartupWMClass=tenketsu-help

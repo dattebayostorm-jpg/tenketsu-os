@@ -3,6 +3,6 @@ Type=Application
 Name=Settings
 Comment=Change how your computer looks and works
 Exec=tk-app settings
-Icon=preferences-system
+Icon=tk-settings
 Categories=Settings;
 StartupWMClass=tenketsu-settings

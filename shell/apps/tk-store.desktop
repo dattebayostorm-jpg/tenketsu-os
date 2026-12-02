@@ -3,6 +3,6 @@ Type=Application
 Name=Store
 Comment=Install apps
 Exec=tk-app store
-Icon=system-software-install
+Icon=tk-store
 Categories=System;PackageManager;
 StartupWMClass=tenketsu-store

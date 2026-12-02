@@ -3,6 +3,6 @@ Type=Application
 Name=Security Lab
 Comment=Kali tools and the Arch box (AUR), safely in containers
 Exec=tk-app lab
-Icon=security-high
+Icon=tk-lab
 Categories=System;Security;
 StartupWMClass=tenketsu-lab

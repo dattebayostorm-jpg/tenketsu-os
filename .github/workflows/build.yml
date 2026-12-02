@@ -25,6 +25,13 @@ jobs:
         run: |
           gh release view build-cache -R "$R" >/dev/null 2>&1 || gh release create build-cache -R "$R" --prerelease -t "CI cache (not for users)" -n "Internal: starter search index for ISO builds."
           gh release upload build-cache search/index.db -R "$R" --clobber
+      - name: Publish Tenketsu components (for the built-in updater)
+        run: |
+          V="1.0.$(date +%Y%m%d%H%M)"; echo "$V" > VERSION
+          mkdir -p c && cp -r shell c/shell && mkdir -p c/search && cp search/*.py c/search/ && cp -r search/web c/search/web && cp VERSION c/VERSION
+          tar -czf tenketsu-components.tar.gz -C c . && sha256sum tenketsu-components.tar.gz | sed 's/  / /' > tenketsu-components.tar.gz.sha256
+          gh release view components -R "$R" >/dev/null 2>&1 || gh release create components -R "$R" --prerelease -t "Tenketsu components" -n "Desktop shell, search engine and apps for the built-in updater."
+          gh release upload components tenketsu-components.tar.gz tenketsu-components.tar.gz.sha256 VERSION -R "$R" --clobber
   iso:
     needs: index
     runs-on: ubuntu-latest

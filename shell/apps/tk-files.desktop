@@ -3,6 +3,6 @@ Type=Application
 Name=Files
 Comment=Browse your files
 Exec=tk-app files
-Icon=system-file-manager
+Icon=tk-files
 Categories=System;FileManager;
 StartupWMClass=tenketsu-files

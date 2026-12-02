@@ -111,10 +111,23 @@ function filter() {
   results = list; sel = 0;
   $("lApps").innerHTML = list.map((a, i) => `<button class="app${i === 0 && q ? " sel" : ""}" data-i="${i}" title="${esc(a.comment)}">${icon(a)}<span>${esc(a.name)}</span></button>`).join("");
   const raw = $("lIn").value.trim();
-  $("lQuick").innerHTML = raw ? `
+  let mathRow = "";
+  if (/^[\d\s+\-*/().%^x×÷]+$/.test(raw) && /\d/.test(raw) && /[+\-*/%^x×÷]/.test(raw)) {
+    try {
+      const v = Function('"use strict";return (' + raw.replace(/×|x/g, "*").replace(/÷/g, "/").replace(/\^/g, "**") + ")")();
+      if (typeof v === "number" && isFinite(v)) mathRow = `<button class="qi calc" data-act="copy" data-v="${v}">🧮 ${esc(raw)} =<span class="k">${(+v.toFixed(10)).toLocaleString()}</span></button>`;
+    } catch (_) {}
+  }
+  clearTimeout(window._ff);
+  if (raw.length > 1) window._ff = setTimeout(async () => {
+    const fs = await get("findfiles?q=" + encodeURIComponent(raw)).catch(() => []);
+    if ($("lIn").value.trim() !== raw || !fs.length) return;
+    $("lQuick").insertAdjacentHTML("beforeend", fs.slice(0, 5).map((f) => `<button class="qi" data-act="file" data-p="${esc(f.path)}">${f.dir ? "📁" : "📄"} ${esc(f.name)}<span class="k">${esc(f.path.replace(/^\/home\/[^/]+/, "~"))}</span></button>`).join(""));
+  }, 250);
+  $("lQuick").innerHTML = mathRow + (raw ? `
     <button class="qi" data-act="web">🔎 Search the web for <b>${esc(raw)}</b><span class="k">Tenketsu Search</span></button>
     <button class="qi" data-act="one">✦ Ask Tenketsu One: <b>${esc(raw)}</b><span class="k">AI</span></button>` +
-    (/^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(raw) ? `<button class="qi" data-act="url">🌐 Open <b>${esc(raw)}</b></button>` : "") : "";
+    (/^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(raw) ? `<button class="qi" data-act="url">🌐 Open <b>${esc(raw)}</b></button>` : "") : "");
 }
 function quick(act, raw) {
   if (act === "web") post("launch", { cmd: "open", arg: (CONF.search_url || "http://127.0.0.1:18790/") + "?q=" + encodeURIComponent(raw) });
@@ -137,7 +150,12 @@ $("lIn").onkeydown = (e) => {
   }
 };
 $("lApps").onclick = (e) => { const b = e.target.closest(".app"); if (b) launch(results[+b.dataset.i]); };
-$("lQuick").onclick = (e) => { const b = e.target.closest(".qi"); if (b) quick(b.dataset.act, $("lIn").value.trim()); };
+$("lQuick").onclick = (e) => {
+  const b = e.target.closest(".qi"); if (!b) return;
+  if (b.dataset.act === "copy") { navigator.clipboard?.writeText(b.dataset.v); toast("Copied " + b.dataset.v); return; }
+  if (b.dataset.act === "file") { post("file", { op: "open", path: b.dataset.p }); closeAll(); return; }
+  quick(b.dataset.act, $("lIn").value.trim());
+};
 $("launcher").onclick = (e) => { if (e.target.id === "launcher") closeAll(); };
 $("menuBtn").onclick = $("allBtn").onclick = $("startBtn").onclick = () => openLauncher();
 $("tbStatus").onclick = (e) => $("statusBtn").onclick(e);
@@ -147,7 +165,7 @@ $("ask").onsubmit = (e) => { e.preventDefault(); const v = $("askIn").value.trim
 
 // ---------------- quick settings ----------------
 function closeAll() { ["launcher", "quick", "cal", "notifs"].forEach((id) => $(id).classList.add("hidden")); }
-$("statusBtn").onclick = (e) => { e.stopPropagation(); const h = $("quick").classList.contains("hidden"); closeAll(); if (h) { $("quick").classList.remove("hidden"); status(); } };
+$("statusBtn").onclick = (e) => { e.stopPropagation(); const h = $("quick").classList.contains("hidden"); closeAll(); if (h) { $("quick").classList.remove("hidden"); status(); tilesRefresh(); } };
 $("clock").onclick = (e) => { e.stopPropagation(); const h = $("cal").classList.contains("hidden"); closeAll(); if (h) { calendar(); $("cal").classList.remove("hidden"); } };
 document.addEventListener("click", (e) => { if (!e.target.closest(".pop") && !e.target.closest("#launcher")) ["quick", "cal", "notifs"].forEach((id) => $(id).classList.add("hidden")); });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeAll(); });
@@ -164,6 +182,19 @@ $("tDnd").onclick = async (e) => {
   const r = await post("dnd", { on });
   t.classList.toggle("on", r.on); t.querySelector("small").textContent = r.on ? "On: pop-ups paused" : "Off";
 };
+async function tilesRefresh() {
+  try {
+    const t = await get("tiles");
+    document.querySelectorAll("[data-tile]").forEach((b) => { const on = !!t[b.dataset.tile]; b.classList.toggle("on", on); b.querySelector("small").textContent = on ? "On" : "Off"; });
+  } catch (_) {}
+}
+document.querySelectorAll("[data-tile]").forEach((b) => (b.onclick = async () => {
+  const on = !b.classList.contains("on");
+  if (b.dataset.tile === "night") await post("night", { on }); else await post("tiles", { what: b.dataset.tile, on });
+  tilesRefresh();
+}));
+$("tRec").onclick = () => { post("device", { what: "recorder" }); closeAll(); };
+$("tShot").onclick = () => { closeAll(); setTimeout(() => post("device", { what: "screenshot" }), 300); };
 $("tWifi").onclick = async () => {
   const L = $("wifiList"); L.classList.toggle("hidden"); if (L.classList.contains("hidden")) return;
   L.innerHTML = "<small style='color:var(--ink3)'>Scanning…</small>";
@@ -265,3 +296,18 @@ async function loadConf() {
   setInterval(async () => { APPS = await get("apps"); }, 60000);
   events();
 })();
+
+// ---------------- desktop right-click menu ----------------
+const CTX = [["🖼 Change wallpaper", () => post("launch", { id: "tk-settings" })], ["🖥 Display settings", () => post("launch", { id: "tk-settings" })],
+  ["⌨ Open terminal", () => post("launch", { cmd: "terminal" })], ["📁 Open Files", () => post("launch", { id: "tk-files" })],
+  ["⇄ Switch dock / taskbar", () => post("conf", { bar: CONF.bar === "taskbar" ? "dock" : "taskbar" })], ["⚙ Settings", () => post("launch", { id: "tk-settings" })]];
+document.addEventListener("contextmenu", (e) => {
+  if (e.target.closest("#dock,#bar,.pop,#launcher,input")) return;
+  e.preventDefault();
+  const m = $("ctx");
+  m.innerHTML = CTX.map(([t], i) => `<button data-c="${i}">${t}</button>`).join("");
+  m.style.left = Math.min(e.clientX, innerWidth - 230) + "px"; m.style.top = Math.min(e.clientY, innerHeight - 260) + "px";
+  closeAll(); m.classList.remove("hidden");
+});
+$("ctx").onclick = (e) => { const b = e.target.closest("[data-c]"); if (b) { CTX[+b.dataset.c][1](); $("ctx").classList.add("hidden"); } };
+document.addEventListener("click", (e) => { if (!e.target.closest("#ctx")) $("ctx").classList.add("hidden"); });
