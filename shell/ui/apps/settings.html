@@ -24,6 +24,7 @@ const S = {
     <div class="row"><div>Wallpaper</div><select class="in" id="wp"><option value="aurora">Aurora (animated)</option><option value="mono">Plain dark</option><option value="image">Picture</option></select></div>
     <div id="walls" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin-top:10px"></div>
     <div class="row"><div>Your name<small>Shown in the greeting</small></div><input class="in" id="nm" value="${esc(C.name)}" maxlength="30"></div>
+    <div class="row"><div>Weather city<small>Only the city name is sent to Open-Meteo to get the weather. Leave empty to turn weather off.</small></div><input class="in" id="city" value="${esc(C.city || "")}" placeholder="e.g. Mumbai" maxlength="60"></div>
     <div class="row"><div>24-hour clock</div><input type="checkbox" id="c24" ${C.clock24 ? "checked" : ""}></div>`;
   },
   dock() {
@@ -51,7 +52,8 @@ const S = {
   security() { return `<h2>Privacy &amp; security</h2>
     <div class="row"><div>Firewall<small>Blocks other computers from connecting to yours</small></div><input type="checkbox" id="fw"></div>
     <div class="row"><div>Password<small>Change your login password</small></div><button class="btn ghost" id="pw">Change password</button></div>
-    <div class="row"><div>Lock screen now<small>Shortcut: Super + L</small></div><button class="btn ghost" id="lk">Lock</button></div>`; },
+    <div class="row"><div>Lock screen now<small>Shortcut: Super + L</small></div><button class="btn ghost" id="lk">Lock</button></div>
+    <h3 style="margin-top:26px">Privacy check</h3><div id="pv">…</div>`; },
 };
 S.drivers = () => `<h2>Drivers</h2><div id="dr">Checking your hardware…</div>`;
 S.power = () => `<h2>Power &amp; battery</h2><div id="pw2">…</div>`;
@@ -163,6 +165,13 @@ const HOOKS = {
     const f = await api("firewall");
     $("fw").checked = f.on; $("fw").onchange = (e) => api("firewall", { on: e.target.checked });
     $("pw").onclick = () => api("password"); $("lk").onclick = () => api("power", { op: "lock" });
+    const p = await api("privacy");
+    const row = (ok, t, d) => `<div class="row"><div>${ok ? "✅" : "⚠️"} ${t}<small>${d}</small></div></div>`;
+    $("pv").innerHTML = row(true, "No telemetry", "Tenketsu OS never sends usage data, crash reports or ads tracking anywhere.") +
+      row(p.encrypted_disk, "Disk encryption", p.encrypted_disk ? "Your disk is encrypted. Only your password unlocks it. No recovery key is stored anywhere else." : "Not encrypted. Choose 'Encrypt system' when you install Tenketsu OS.") +
+      row(p.dns_encrypted, "Encrypted DNS", "Your internet provider can't see which websites you look up.") +
+      row(p.mac_random, "Private Wi-Fi address", "Public Wi-Fi can't track your device across networks.") +
+      row(p.firewall, "Firewall", "Nothing from outside can connect in.");
   },
 };
 document.addEventListener("click", (e) => { const b = e.target.closest("[data-dev]"); if (b) api("device", { what: b.dataset.dev }); });
@@ -180,6 +189,7 @@ async function show(k) {
     });
     $("nm").onchange = (e) => save({ name: e.target.value.trim() });
     $("c24").onchange = (e) => save({ clock24: e.target.checked });
+    $("city").onchange = (e) => save({ city: e.target.value.trim() });
   }
   if (k === "dock") document.querySelectorAll("[data-pin]").forEach((c) => (c.onchange = () => {
     const d = C.dock.filter((x) => x !== c.dataset.pin); if (c.checked) d.push(c.dataset.pin); save({ dock: d }); }));

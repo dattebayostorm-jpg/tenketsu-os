@@ -71,6 +71,7 @@ orca magnus onboard accountsservice
 xdg-desktop-portal-gtk
 gnome-system-monitor gnome-calculator gnome-clocks cheese gnome-sound-recorder drawing gnome-characters
 copyq bleachbit clamtk remmina remmina-plugin-rdp remmina-plugin-vnc
+systemd-resolved wireguard-tools network-manager-openvpn-gnome torbrowser-launcher neofetch
 EOF
 
 INC=config/includes.chroot
@@ -92,6 +93,44 @@ mkdir -p $INC/usr/share/icons/hicolor/scalable/apps && cp "$SRC"/shell/ui/icons/
 mkdir -p $INC/usr/share/backgrounds/tenketsu $INC/usr/share/plymouth/themes
 cp "$SRC"/os/theme/wallpapers/*.jpg $INC/usr/share/backgrounds/tenketsu/
 cp -r "$SRC/os/theme/plymouth/tenketsu" $INC/usr/share/plymouth/themes/
+mkdir -p $INC/usr/share/tenketsu $INC/etc/skel/.config/neofetch $INC/usr/share/tenketsu/calamares
+cp "$SRC/os/theme/branding/logo.txt" $INC/usr/share/tenketsu/logo.txt
+cp "$SRC/os/theme/branding/neofetch.conf" $INC/etc/skel/.config/neofetch/config.conf
+cp "$SRC"/os/theme/branding/calamares-*.png "$SRC/os/theme/branding/show.qml" $INC/usr/share/tenketsu/calamares/
+# every app (not just ours) gets the dark Tenketsu look
+mkdir -p $INC/etc/gtk-3.0 $INC/etc/skel/.config/gtk-3.0
+cat > $INC/etc/gtk-3.0/settings.ini <<'EOG'
+[Settings]
+gtk-application-prefer-dark-theme=1
+gtk-theme-name=Adwaita-dark
+gtk-icon-theme-name=Papirus-Dark
+gtk-font-name=Inter 10
+gtk-cursor-theme-name=Adwaita
+EOG
+cp $INC/etc/gtk-3.0/settings.ini $INC/etc/skel/.config/gtk-3.0/settings.ini
+printf 'gtk-theme-name="Adwaita-dark"
+gtk-icon-theme-name="Papirus-Dark"
+gtk-font-name="Inter 10"
+' > $INC/etc/skel/.gtkrc-2.0
+# privacy: encrypted DNS (DNS-over-TLS to Quad9, which doesn't log IPs), random Wi-Fi MAC, no telemetry
+mkdir -p $INC/etc/systemd/resolved.conf.d $INC/etc/NetworkManager/conf.d
+cat > $INC/etc/systemd/resolved.conf.d/tenketsu-privacy.conf <<'EOG'
+[Resolve]
+DNS=9.9.9.9#dns.quad9.net 149.112.112.112#dns.quad9.net 2620:fe::fe#dns.quad9.net
+FallbackDNS=1.1.1.1#cloudflare-dns.com
+DNSOverTLS=opportunistic
+DNSSEC=allow-downgrade
+EOG
+cat > $INC/etc/NetworkManager/conf.d/00-tenketsu-privacy.conf <<'EOG'
+[device]
+wifi.scan-rand-mac-address=yes
+[connection]
+wifi.cloned-mac-address=stable
+ethernet.cloned-mac-address=stable
+connection.stable-id=${CONNECTION}/${BOOT}
+[main]
+dns=systemd-resolved
+EOG
 
 cat > $INC/etc/lightdm/lightdm.conf.d/50-tenketsu.conf <<'EOF'
 [Seat:*]
@@ -152,7 +191,9 @@ mkdir -p /etc/chromium/policies/managed && cat > /etc/chromium/policies/managed/
 {"DefaultSearchProviderEnabled": true, "DefaultSearchProviderName": "Tenketsu Search",
  "DefaultSearchProviderSearchURL": "http://127.0.0.1:18790/?q={searchTerms}",
  "DefaultSearchProviderSuggestURL": "", "HomepageLocation": "http://127.0.0.1:18790/", "RestoreOnStartup": 4,
- "RestoreOnStartupURLs": ["http://127.0.0.1:18790/"], "MetricsReportingEnabled": false, "PromotionalTabsEnabled": false, "BookmarkBarEnabled": false}
+ "RestoreOnStartupURLs": ["http://127.0.0.1:18790/"], "MetricsReportingEnabled": false, "PromotionalTabsEnabled": false, "BookmarkBarEnabled": false,
+ "DnsOverHttpsMode": "automatic", "DnsOverHttpsTemplates": "https://dns.quad9.net/dns-query", "BackgroundModeEnabled": false,
+ "UrlKeyedAnonymizedDataCollectionEnabled": false, "SpellCheckServiceEnabled": false, "SearchSuggestEnabled": false}
 EOM
 # calamares branding text
 if [ -d /etc/calamares/branding/debian ]; then
@@ -172,6 +213,21 @@ sed -i 's/^ENABLED=.*/ENABLED=yes/' /etc/ufw/ufw.conf 2>/dev/null || true
 # Microsoft core fonts (Arial, Times New Roman…) so Word/PowerPoint files look right
 echo "ttf-mscorefonts-installer msttcorefonts/accepted-mscorefonts-eula select true" | debconf-set-selections
 apt-get install -y ttf-mscorefonts-installer || true
+# no telemetry, ever
+apt-get purge -y popularity-contest reportbug 2>/dev/null || true
+# installer branding: our logo, banner and slides
+if [ -d /etc/calamares/branding/debian ]; then
+  B=/etc/calamares/branding/debian
+  for f in logo.png languages.png; do [ -f "$B/$f" ] && cp /usr/share/tenketsu/calamares/calamares-logo.png "$B/$f"; done
+  for f in welcome.png; do [ -f "$B/$f" ] && cp /usr/share/tenketsu/calamares/calamares-welcome.png "$B/$f"; done
+  cp /usr/share/tenketsu/calamares/show.qml "$B/show.qml"
+  sed -i 's/^\(\s*\)productUrl:.*/\1productUrl:          https:\/\/dattebayostorm-jpg.github.io\//; s/^\(\s*\)supportUrl:.*/\1supportUrl:          https:\/\/github.com\/dattebayostorm-jpg\/tenketsu-one\/issues/' "$B/branding.desc" || true
+fi
+# installer: full-disk encryption available on the automatic partitioning page
+for f in /etc/calamares/modules/partition.conf /usr/share/calamares/modules/partition.conf; do
+  [ -f "$f" ] && { grep -q '^enableLuksAutomatedPartitioning' "$f" && sed -i 's/^enableLuksAutomatedPartitioning.*/enableLuksAutomatedPartitioning: true/' "$f" || echo 'enableLuksAutomatedPartitioning: true' >> "$f"; } || true
+done
+systemctl enable systemd-resolved 2>/dev/null || true
 # server tools are installed but OFF until the user turns them on in Settings
 systemctl disable ssh.service cockpit.socket 2>/dev/null || true
 # Wireshark without root (the user is added to the group by Calamares/live-config via EXTRA groups below)

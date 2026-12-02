@@ -46,6 +46,13 @@ const G = [
   ["Security and privacy", "sec", `<h2>Security and privacy</h2><ul><li>The firewall is on: nothing from outside can connect in.</li><li>AppArmor limits what apps can touch.</li>
     <li>Lock with <kbd>Super</kbd>+<kbd>L</kbd>. It locks by itself when you sleep the computer.</li><li>Remote login (SSH) and the web dashboard (Cockpit) are off until you turn them on.</li>
     <li>Tenketsu Search runs on your computer and doesn't track you.</li></ul>`],
+  ["Privacy and encryption", "privacy", `<h2>Privacy and encryption</h2><ul>
+    <li><b>No telemetry.</b> Tenketsu OS sends nothing about you anywhere.</li>
+    <li><b>Disk encryption:</b> when installing, tick <b>Encrypt system</b> and choose a strong password. Your files are then unreadable without it.</li>
+    <li><b>Only you hold the key.</b> Unlike some systems, no recovery key is uploaded to any account or server. Not even Tenketsu Systems can unlock your disk.</li>
+    <li><b>If you forget the password, your files can't be recovered.</b> Write it down and keep it somewhere safe.</li>
+    <li>Websites you visit are looked up through <b>encrypted DNS</b>, and your Wi-Fi address is randomised on public networks.</li>
+    <li>For extra privacy: <b>Tor Browser</b> (in the launcher) and <b>VPNs</b> (WireGuard / OpenVPN, in the Wi-Fi menu → VPN).</li></ul>`],
   ["Install Tenketsu OS on a computer", "install", `<h2>Install Tenketsu OS</h2><ol><li>Write the ISO to a USB stick with <b>Rufus</b> or <b>balenaEtcher</b>.</li>
     <li>Boot from the USB (press F12, F9 or Esc at startup to choose it).</li><li>Try it live. When you're happy, open <b>Install Tenketsu OS</b> from the dock.</li>
     <li>Choose a language, your timezone and a disk. You can tick <b>Encrypt</b> to protect your files with a password.</li></ol>

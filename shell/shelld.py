@@ -29,7 +29,7 @@ TOKEN = secrets.token_hex(16)
 PORT = int(os.environ.get("TK_SHELL_PORT", "18700"))
 DEFAULTS = {"theme": "cyan", "wallpaper": "aurora", "name": "", "dock": ["tenketsu-one", "tk-search", "tk-files",
             "org.gnome.Terminal", "xfce4-terminal", "chromium", "firefox-esr", "tk-settings", "tk-store"],
-            "search_url": "http://127.0.0.1:18790/", "clock24": False, "setup_done": False, "wallpaper_file": "", "a11y": {}}
+            "search_url": "http://127.0.0.1:18790/", "clock24": False, "setup_done": False, "wallpaper_file": "", "a11y": {}, "city": ""}
 
 
 def run(cmd, timeout=6):
@@ -736,6 +736,49 @@ def backups(action=None):
     return {"available": have("timeshift")}
 
 
+_WX = {"t": 0, "v": None, "city": None}
+WMO = {0: ("Clear", "☀️"), 1: ("Mostly clear", "🌤"), 2: ("Partly cloudy", "⛅"), 3: ("Cloudy", "☁️"), 45: ("Fog", "🌫"), 48: ("Fog", "🌫"),
+       51: ("Drizzle", "🌦"), 53: ("Drizzle", "🌦"), 55: ("Drizzle", "🌦"), 61: ("Rain", "🌧"), 63: ("Rain", "🌧"), 65: ("Heavy rain", "🌧"),
+       71: ("Snow", "🌨"), 73: ("Snow", "🌨"), 75: ("Heavy snow", "❄️"), 80: ("Showers", "🌦"), 81: ("Showers", "🌧"), 82: ("Heavy showers", "⛈"),
+       95: ("Thunderstorm", "⛈"), 96: ("Thunderstorm", "⛈"), 99: ("Thunderstorm", "⛈")}
+
+
+def weather():
+    """Weather for the city the user typed in Settings. Only the city name / its coordinates go to Open-Meteo
+    (free, no account, no key). Nothing is sent if no city is set. Cached 20 minutes."""
+    city = (load_conf().get("city") or "").strip()
+    if not city:
+        return {"set": False}
+    if _WX["v"] and _WX["city"] == city and time.time() - _WX["t"] < 1200:
+        return _WX["v"]
+    import urllib.parse
+    import urllib.request
+    get = lambda u: json.loads(urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "TenketsuOS"}), timeout=8).read())
+    try:
+        g = get("https://geocoding-api.open-meteo.com/v1/search?count=1&name=" + urllib.parse.quote(city))["results"][0]
+        f = get(f"https://api.open-meteo.com/v1/forecast?latitude={g['latitude']}&longitude={g['longitude']}"
+                "&current=temperature_2m,apparent_temperature,weather_code,relative_humidity_2m,wind_speed_10m"
+                "&daily=temperature_2m_max,temperature_2m_min,weather_code&forecast_days=4&timezone=auto")
+        c = f["current"]
+        desc, icon = WMO.get(c["weather_code"], ("", "🌡"))
+        days = [{"date": d, "max": round(mx), "min": round(mn), "icon": WMO.get(w, ("", "🌡"))[1]}
+                for d, mx, mn, w in zip(f["daily"]["time"], f["daily"]["temperature_2m_max"], f["daily"]["temperature_2m_min"], f["daily"]["weather_code"])]
+        v = {"set": True, "city": g["name"], "temp": round(c["temperature_2m"]), "feels": round(c["apparent_temperature"]), "desc": desc,
+             "icon": icon, "humidity": c["relative_humidity_2m"], "wind": round(c["wind_speed_10m"]), "days": days}
+    except Exception:
+        return {"set": True, "error": "Can't get the weather right now (offline?)", "city": city}
+    _WX.update(t=time.time(), v=v, city=city)
+    return v
+
+
+def privacy_status():
+    dns = run("resolvectl status 2>/dev/null | grep -m1 -i 'DNSOverTLS'")
+    mac = run("grep -rh 'cloned-mac-address' /etc/NetworkManager/conf.d/ 2>/dev/null")
+    enc = "crypt" in run("lsblk -o TYPE")
+    return {"encrypted_disk": enc, "dns_encrypted": "yes" in dns.lower() or "opportunistic" in dns.lower(),
+            "mac_random": "random" in mac or "stable" in mac, "telemetry": False, "firewall": firewall()["on"]}
+
+
 def dnd(on=None):
     """Do Not Disturb: pause pop-up notifications (they still go to the 🔔 history)."""
     if on is not None:
@@ -976,6 +1019,10 @@ class H(BaseHTTPRequestHandler):
             return self.reply(wallpapers())
         if ep == "backups":
             return self.reply(backups(b.get("action") if b else None))
+        if ep == "weather":
+            return self.reply(weather())
+        if ep == "privacy":
+            return self.reply(privacy_status())
         if ep == "dnd":
             return self.reply(dnd(b.get("on") if b else None))
         if ep == "winapps":

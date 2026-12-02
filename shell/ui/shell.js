@@ -199,6 +199,16 @@ async function sys() {
     $("wSys").querySelector(".meters").innerHTML = m("CPU", s.cpu, s.cpu + "%") + m("Memory", s.mem, s.mem + "% of " + s.mem_total + " GB") + m("Disk", s.disk, s.disk_free + " GB free");
   } catch (_) {}
 }
+async function wx() {
+  try {
+    const w = await get("weather");
+    if (!w.set) { $("wx").innerHTML = `<p>Add your city in Settings → Appearance to see the weather.</p>`; return; }
+    if (w.error) { $("wx").innerHTML = `<p>${esc(w.error)}</p>`; return; }
+    const day = (d) => new Date(d + "T12:00").toLocaleDateString([], { weekday: "short" });
+    $("wx").innerHTML = `<div class="wxnow"><span class="i">${w.icon}</span><div><b>${w.temp}°</b><div style="color:var(--ink2);font-size:12px">${esc(w.desc)} · ${esc(w.city)}</div></div></div>
+      <div class="wxd">${w.days.slice(1, 4).map((d) => `<div>${day(d.date)}<br>${d.icon}<br>${d.max}° / ${d.min}°</div>`).join("")}</div>`;
+  } catch (_) {}
+}
 async function one() {
   try {
     const o = await get("one");
@@ -221,7 +231,7 @@ async function events() {
       for (const ev of r.ev) {
         if (ev === "launcher") $("launcher").classList.contains("hidden") ? openLauncher() : closeAll();
         if (ev === "reload") location.reload();
-        if (ev === "conf") await loadConf();
+        if (ev === "conf") { await loadConf(); wx(); }
       }
     } catch (_) { await new Promise((r) => setTimeout(r, 2000)); }
   }
@@ -241,7 +251,7 @@ async function loadConf() {
   await loadConf();
   APPS = await get("apps");
   renderDock(); tick(); sys(); status(); one(); pollWins();
-  setInterval(tick, 5000); setInterval(sys, 3000); setInterval(status, 10000); setInterval(one, 8000); setInterval(pollWins, 1000); setInterval(() => notifs(false), 5000);
+  setInterval(tick, 5000); setInterval(sys, 3000); setInterval(status, 10000); setInterval(one, 8000); wx(); setInterval(wx, 600000); setInterval(pollWins, 1000); setInterval(() => notifs(false), 5000);
   setInterval(async () => { APPS = await get("apps"); }, 60000);
   events();
 })();

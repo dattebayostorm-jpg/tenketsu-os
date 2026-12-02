@@ -23,7 +23,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}kbd{fo
 #ask{width:min(640px,92vw)}.askbox{display:flex;align-items:center;gap:12px;height:52px;padding:0 18px;border-radius:26px;background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(24px)}
 .askbox:focus-within{border-color:var(--acc)}.askbox .i{width:20px;height:20px;color:var(--ink2)}
 .askbox input{flex:1;background:none;border:0;outline:0;color:var(--ink);font:16px var(--sans)}
-.widgets{display:grid;grid-template-columns:repeat(3,minmax(0,250px));gap:14px}
+.widgets{display:grid;grid-template-columns:repeat(4,minmax(0,230px));gap:14px}
 .w{background:var(--glass);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;backdrop-filter:blur(24px);min-height:120px}
 .w h4{margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--ink3)}.w p{margin:0 0 10px;color:var(--ink2)}
 .meter{margin:6px 0}.meter .l{display:flex;justify-content:space-between;font-size:12px;color:var(--ink2)}.meter .t{height:5px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden}
@@ -62,3 +62,6 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}kbd{fo
 #wall[data-w=image]{background-size:cover;background-position:center}#wall[data-w=image] .blob{display:none}
 html.bigtext{font-size:17px}html.bigtext body{font-size:17px}html.bigtext #hello{font-size:54px}
 html.contrast{--glass:rgba(0,0,0,.92);--glass2:#000;--line:#fff;--ink2:#fff;--ink3:#ddd}html.contrast #wall{filter:brightness(.35)}
+
+.wxnow{display:flex;align-items:center;gap:10px}.wxnow .i{font-size:34px}.wxnow b{font-size:30px;font-weight:600}.wxd{display:flex;justify-content:space-between;margin-top:8px;font-size:12px;color:var(--ink2);text-align:center}
+@media (max-width:1100px){.widgets{grid-template-columns:repeat(2,minmax(0,250px))}}
