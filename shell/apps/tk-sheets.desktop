@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Tenketsu Sheets
+GenericName=Office
+Comment=Spreadsheets and tables. Opens and saves Excel files (.xlsx)
+Exec=libreoffice --calc --nologo %U
+Icon=libreoffice-calc
+Categories=Office;
+StartupWMClass=libreoffice-calc
+Keywords=word;excel;powerpoint;office;document;spreadsheet;presentation;

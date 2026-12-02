@@ -29,6 +29,10 @@ const STEPS = [
   { html: () => `<h1>Pick your colour</h1><p class="lead">Used across the desktop and apps.</p>
       <div class="pick">${Object.entries(THEMES).map(([k, v]) => `<button data-t="${k}" class="${C.theme === k ? "on" : ""}"><span style="display:inline-block;width:18px;height:18px;border-radius:50%;background:${v};vertical-align:middle;margin-right:8px"></span>${k[0].toUpperCase() + k.slice(1)}</button>`).join("")}</div>`,
     after: () => document.querySelectorAll("[data-t]").forEach((b) => (b.onclick = async () => { C = await api("conf", { theme: b.dataset.t }); document.documentElement.dataset.theme = C.theme; render(); })) },
+  { html: () => `<h1>Dock or taskbar?</h1><p class="lead">Pick the layout you like. You can switch later in Settings.</p>
+      <div class="pick"><button data-bar="dock" class="${(C.bar || "dock") === "dock" ? "on" : ""}"><b>Dock</b><br><small style="color:var(--ink3)">Clean, centred, like a Mac</small></button>
+      <button data-bar="taskbar" class="${C.bar === "taskbar" ? "on" : ""}"><b>Taskbar</b><br><small style="color:var(--ink3)">Start button and open windows, like Windows</small></button></div>`,
+    after: () => document.querySelectorAll("[data-bar]").forEach((b) => (b.onclick = async () => { C = await api("conf", { bar: b.dataset.bar }); render(); })) },
   { html: () => `<h1>Do you type in another language?</h1><p class="lead">Tick the ones you use. Switch while typing with <b>Alt + Shift</b>.</p><div id="kb">…</div>`,
     after: async () => {
       const k = await api("keyboards");

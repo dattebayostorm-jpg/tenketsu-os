@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Tenketsu Slides
+GenericName=Office
+Comment=Presentations. Opens and saves PowerPoint files (.pptx)
+Exec=libreoffice --impress --nologo %U
+Icon=libreoffice-impress
+Categories=Office;
+StartupWMClass=libreoffice-impress
+Keywords=word;excel;powerpoint;office;document;spreadsheet;presentation;

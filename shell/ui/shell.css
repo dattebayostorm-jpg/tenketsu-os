@@ -65,3 +65,27 @@ html.contrast{--glass:rgba(0,0,0,.92);--glass2:#000;--line:#fff;--ink2:#fff;--in
 
 .wxnow{display:flex;align-items:center;gap:10px}.wxnow .i{font-size:34px}.wxnow b{font-size:30px;font-weight:600}.wxd{display:flex;justify-content:space-between;margin-top:8px;font-size:12px;color:var(--ink2);text-align:center}
 @media (max-width:1100px){.widgets{grid-template-columns:repeat(2,minmax(0,250px))}}
+
+/* ---------- Taskbar mode (Windows-style) ---------- */
+.tbo{display:none!important}
+html.taskbar .tbo{display:flex!important}
+html.taskbar #bar{display:none}
+html.taskbar #home{inset:0 0 52px}
+html.taskbar #dock{left:0;right:0;bottom:0;transform:none;max-width:none;border-radius:0;border:0;border-top:1px solid var(--line);height:52px;padding:0 8px;justify-content:flex-start;gap:2px}
+html.taskbar #allBtn{display:none}
+html.taskbar .dk{width:auto;min-width:44px;height:42px;border-radius:8px;padding:0 8px;display:flex;gap:8px;justify-content:flex-start}
+html.taskbar .dk:hover{transform:none}
+html.taskbar .dk img,html.taskbar .dk .gl{width:26px;height:26px;border-radius:6px}
+html.taskbar .dk .tip{display:none}
+html.taskbar #running .dk{max-width:190px;background:rgba(255,255,255,.04)}
+html.taskbar #running .dk .nm{display:inline;font-size:12.5px;color:var(--ink2);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+html.taskbar .dk.act{background:rgba(255,255,255,.1)}
+html.taskbar .dk.run::after{bottom:0;left:50%;transform:translateX(-50%)}
+.dk .nm{display:none}
+html.taskbar #tray{margin-left:auto;align-items:center;gap:4px}
+html.taskbar #tray button{padding:6px 10px;border-radius:8px;font-size:12.5px;color:var(--ink)}html.taskbar #tray button:hover{background:rgba(255,255,255,.08)}
+html.taskbar #tbClock{text-align:right;line-height:1.25}
+html.taskbar .pop{top:auto;bottom:58px}
+html.taskbar #cal{left:auto;right:8px;transform:none}
+html.taskbar #launcher{padding-top:0;align-items:flex-end;padding-bottom:64px}
+html.taskbar .lpanel{flex-direction:column-reverse}

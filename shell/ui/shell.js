@@ -14,7 +14,13 @@ function icon(a, cls) {
 function launch(a) { post("launch", { id: a.id }).then((r) => toast(r.ok ? "Opening " + a.name + "…" : "Couldn't open " + a.name)); closeAll(); }
 
 // ---------------- clock / calendar ----------------
+function trayTick() {
+  const d = new Date();
+  $("tbClock").innerHTML = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit", hour12: !CONF.clock24 }) + "<br>" + d.toLocaleDateString();
+  $("tbStatus").innerHTML = $("icNet").innerHTML + " " + $("icVol").innerHTML + " " + $("icBat").innerHTML;
+}
 function tick() {
+  if (window.trayTick) try { trayTick(); } catch (_) {}
   const d = new Date();
   const t = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit", hour12: !CONF.clock24 });
   $("clock").textContent = d.toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" }) + "  " + t;
@@ -53,7 +59,7 @@ function renderDock() {
     const a = APPS.find((x) => (x.exec || "").toLowerCase().includes(w.cls) || x.id.toLowerCase().includes(w.cls));
     const b = document.createElement("button");
     b.className = "dk run" + (w.active ? " act" : "");
-    b.innerHTML = icon(a || { name: w.title }) + `<span class="tip">${esc(w.title)}</span>`;
+    b.innerHTML = icon(a || { name: w.title }) + `<span class="nm">${esc(w.title)}</span><span class="tip">${esc(w.title)}</span>`;
     b.onclick = () => post("win", { id: w.id, op: "focus" });
     $("running").appendChild(b);
   }
@@ -133,7 +139,10 @@ $("lIn").onkeydown = (e) => {
 $("lApps").onclick = (e) => { const b = e.target.closest(".app"); if (b) launch(results[+b.dataset.i]); };
 $("lQuick").onclick = (e) => { const b = e.target.closest(".qi"); if (b) quick(b.dataset.act, $("lIn").value.trim()); };
 $("launcher").onclick = (e) => { if (e.target.id === "launcher") closeAll(); };
-$("menuBtn").onclick = $("allBtn").onclick = () => openLauncher();
+$("menuBtn").onclick = $("allBtn").onclick = $("startBtn").onclick = () => openLauncher();
+$("tbStatus").onclick = (e) => $("statusBtn").onclick(e);
+$("tbBell").onclick = (e) => $("bell").onclick(e);
+$("tbClock").onclick = (e) => $("clock").onclick(e);
 $("ask").onsubmit = (e) => { e.preventDefault(); const v = $("askIn").value.trim(); $("askIn").value = ""; openLauncher(v); };
 
 // ---------------- quick settings ----------------
@@ -240,6 +249,7 @@ async function loadConf() {
   CONF = await get("conf");
   document.documentElement.dataset.theme = CONF.theme;
   $("wall").dataset.w = CONF.wallpaper;
+  document.documentElement.classList.toggle("taskbar", CONF.bar === "taskbar");
   $("wall").style.backgroundImage = CONF.wallpaper === "image" && CONF.wallpaper_file ? `url("/wall?p=${encodeURIComponent(CONF.wallpaper_file)}")` : "";
   const a = CONF.a11y || {};
   document.documentElement.classList.toggle("bigtext", !!a.bigtext);

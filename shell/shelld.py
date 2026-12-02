@@ -27,9 +27,9 @@ CONF_DIR = os.path.join(HOME, ".config", "tenketsu")
 CONF = os.path.join(CONF_DIR, "shell.json")
 TOKEN = secrets.token_hex(16)
 PORT = int(os.environ.get("TK_SHELL_PORT", "18700"))
-DEFAULTS = {"theme": "cyan", "wallpaper": "aurora", "name": "", "dock": ["tenketsu-one", "tk-search", "tk-files",
+DEFAULTS = {"theme": "cyan", "wallpaper": "aurora", "name": "", "dock": ["tenketsu-one", "tk-search", "tk-files", "tk-docs",
             "org.gnome.Terminal", "xfce4-terminal", "chromium", "firefox-esr", "tk-settings", "tk-store"],
-            "search_url": "http://127.0.0.1:18790/", "clock24": False, "setup_done": False, "wallpaper_file": "", "a11y": {}, "city": ""}
+            "search_url": "http://127.0.0.1:18790/", "clock24": False, "setup_done": False, "wallpaper_file": "", "a11y": {}, "city": "", "bar": "dock"}
 
 
 def run(cmd, timeout=6):
@@ -42,6 +42,19 @@ def run(cmd, timeout=6):
 
 def have(x):
     return shutil.which(x) is not None
+
+
+def apply_bar(style):
+    """Keep maximized windows from covering the dock / taskbar: set Openbox's bottom margin, then reload Openbox."""
+    rc = os.path.join(HOME, ".config/openbox/rc.xml")
+    try:
+        x = open(rc).read()
+        x = re.sub(r"<bottom>\d+</bottom>", "<bottom>%d</bottom>" % (52 if style == "taskbar" else 84), x, count=1)
+        x = re.sub(r"<top>\d+</top>", "<top>%d</top>" % (0 if style == "taskbar" else 0), x, count=1)
+        open(rc, "w").write(x)
+        run("openbox --reconfigure")
+    except OSError:
+        pass
 
 
 def load_conf():
@@ -819,7 +832,6 @@ STORE = [
     ("Internet", "thunderbird", "Thunderbird", "Email, calendar and contacts."),
     ("Internet", "telegram-desktop", "Telegram", "Messaging app."),
     ("Internet", "transmission-gtk", "Transmission", "Simple torrent client."),
-    ("Office", "libreoffice", "LibreOffice", "Documents, spreadsheets and presentations, compatible with Microsoft Office."),
     ("Office", "evince", "Document Viewer", "Open PDFs and documents."),
     ("Office", "gnome-calculator", "Calculator", "A simple and scientific calculator."),
     ("Office", "mousepad", "Mousepad", "A simple text editor."),
@@ -1069,6 +1081,8 @@ class H(BaseHTTPRequestHandler):
             if b:
                 c.update({k: v for k, v in b.items() if k in DEFAULTS})
                 save_conf(c)
+                if "bar" in b:
+                    apply_bar(c["bar"])
                 push_event("conf")
             return self.reply(c)
         if ep == "one":

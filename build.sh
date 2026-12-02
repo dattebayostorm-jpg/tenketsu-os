@@ -15,7 +15,7 @@ lb config \
   --distribution bookworm --archive-areas "main contrib non-free non-free-firmware" \
   --debian-installer none --binary-images iso-hybrid --bootloaders "grub-efi syslinux" \
   --iso-application "Tenketsu OS" --iso-publisher "Tenketsu Systems" --iso-volume "TENKETSU_OS" \
-  --image-name "tenketsu-os-${VERSION}-${EDITION}" --memtest none --apt-recommends false \
+  --image-name "tenketsu-os-${VERSION}-${EDITION}" --memtest none --apt-recommends false --chroot-squashfs-compression-type xz \
   --bootappend-live "boot=live components quiet splash plymouth.ignore-serial-consoles username=tenketsu user-default-groups=audio,cdrom,dip,floppy,video,plugdev,netdev,bluetooth,lpadmin,scanner,wireshark,sudo console=tty0 console=ttyS0,115200 hostname=tenketsu locales=en_IN.UTF-8 keyboard-layouts=us timezone=Asia/Kolkata" \
   --cache-packages true
 
@@ -72,6 +72,7 @@ xdg-desktop-portal-gtk
 gnome-system-monitor gnome-calculator gnome-clocks cheese gnome-sound-recorder drawing gnome-characters
 copyq bleachbit clamtk remmina remmina-plugin-rdp remmina-plugin-vnc
 systemd-resolved wireguard-tools network-manager-openvpn-gnome torbrowser-launcher neofetch
+libreoffice-writer libreoffice-calc libreoffice-impress libreoffice-gtk3 libreoffice-style-papirus hunspell-en-us hyphen-en-us
 EOF
 
 INC=config/includes.chroot
@@ -213,6 +214,11 @@ sed -i 's/^ENABLED=.*/ENABLED=yes/' /etc/ufw/ufw.conf 2>/dev/null || true
 # Microsoft core fonts (Arial, Times New Roman…) so Word/PowerPoint files look right
 echo "ttf-mscorefonts-installer msttcorefonts/accepted-mscorefonts-eula select true" | debconf-set-selections
 apt-get install -y ttf-mscorefonts-installer || true
+# Tenketsu Office: LibreOffice underneath, our names in the launcher, no splash screen
+for d in libreoffice-writer libreoffice-calc libreoffice-impress libreoffice-startcenter libreoffice-math libreoffice-draw libreoffice-base; do
+  f=/usr/share/applications/$d.desktop; [ -f "$f" ] && echo "NoDisplay=true" >> "$f" || true
+done
+for f in /etc/libreoffice/sofficerc /usr/lib/libreoffice/program/sofficerc; do [ -f "$f" ] && sed -i 's/^Logo=.*/Logo=0/' "$f" || true; done
 # no telemetry, ever
 apt-get purge -y popularity-contest reportbug 2>/dev/null || true
 # installer branding: our logo, banner and slides
@@ -246,7 +252,7 @@ python3 - <<'EOP'
 import json
 p = "/etc/skel/.config/tenketsu/shell.json"
 c = json.load(open(p))
-c["dock"] = ["tenketsu-one", "tk-search", "tk-files", "xfce4-terminal", "chromium", "tk-settings", "tk-store", "tk-help", "install-debian"]
+c["dock"] = ["tenketsu-one", "tk-search", "tk-files", "tk-docs", "xfce4-terminal", "chromium", "tk-settings", "tk-store", "tk-help", "install-debian"]
 json.dump(c, open(p, "w"))
 EOP
 EOF

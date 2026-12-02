@@ -21,6 +21,7 @@ const S = {
     return `<h2>Appearance</h2>
     <div class="row"><div>Accent colour<small>Used across the desktop and apps</small></div><div class="sw">${Object.entries(THEMES).map(([k, v]) =>
       `<button data-theme="${k}" class="${C.theme === k ? "on" : ""}" style="background:${v}" title="${k}"></button>`).join("")}</div></div>
+    <div class="row"><div>Bar style<small>Dock (Mac-like) or Taskbar (Windows-like, with a Start button)</small></div><select class="in" id="bar"><option value="dock">Dock</option><option value="taskbar">Taskbar</option></select></div>
     <div class="row"><div>Wallpaper</div><select class="in" id="wp"><option value="aurora">Aurora (animated)</option><option value="mono">Plain dark</option><option value="image">Picture</option></select></div>
     <div id="walls" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin-top:10px"></div>
     <div class="row"><div>Your name<small>Shown in the greeting</small></div><input class="in" id="nm" value="${esc(C.name)}" maxlength="30"></div>
@@ -180,6 +181,7 @@ async function show(k) {
   $("page").innerHTML = S[k]();
   if (k === "look") {
     $("wp").value = C.wallpaper;
+    $("bar").value = C.bar || "dock"; $("bar").onchange = (e) => save({ bar: e.target.value });
     document.querySelectorAll("[data-theme]").forEach((b) => (b.onclick = async () => { await save({ theme: b.dataset.theme }); show("look"); }));
     $("wp").onchange = (e) => save({ wallpaper: e.target.value });
     api("wallpapers").then((ws) => {
